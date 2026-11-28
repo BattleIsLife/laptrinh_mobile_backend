@@ -279,8 +279,8 @@ CREATE TABLE recommendations (
                   COMMENT 'Link với lần tính điểm tín dụng nào sinh ra gợi ý này',
   financial_score_id BIGINT UNSIGNED DEFAULT NULL
                   COMMENT 'Link với lần tính điểm sức khỏe tài chính nào sinh ra gợi ý này',
-  type            ENUM('PAYMENT','DEBT','SAVING',
-                       'INCOME','UTILIZATION','AGE') NOT NULL,
+  type            ENUM('PAYMENT', 'UTILIZATION', 'AGE', 'MIX', 'NEW', 
+                  'DEBT', 'SAVING', 'CASHFLOW', 'EMERGENCY') NOT NULL,
   title           VARCHAR(200)    NOT NULL,
   content         TEXT            NOT NULL,
   priority        ENUM('HIGH','MEDIUM','LOW') NOT NULL,
