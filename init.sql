@@ -204,8 +204,6 @@ CREATE TABLE credit_scores (
                   COMMENT 'Điểm tín dụng 300–850',
   score_tier      ENUM('POOR','FAIR','GOOD',
                        'VERY_GOOD','EXCELLENT') NOT NULL,
-  dti_ratio       DECIMAL(5,2)    NOT NULL
-                  COMMENT 'Tỷ lệ nợ/thu nhập tại thời điểm tính',
   score_breakdown JSON            NOT NULL
                   COMMENT '{
                     "payment": {"score":240,"max":300,"label":"Lịch sử TT"},
@@ -281,8 +279,8 @@ CREATE TABLE recommendations (
                   COMMENT 'Link với lần tính điểm tín dụng nào sinh ra gợi ý này',
   financial_score_id BIGINT UNSIGNED DEFAULT NULL
                   COMMENT 'Link với lần tính điểm sức khỏe tài chính nào sinh ra gợi ý này',
-  type            ENUM('PAYMENT','DEBT','SAVING',
-                       'INCOME','UTILIZATION','AGE') NOT NULL,
+  type            ENUM('PAYMENT', 'UTILIZATION', 'AGE', 'MIX', 'NEW', 
+                  'DEBT', 'SAVING', 'CASHFLOW', 'EMERGENCY') NOT NULL,
   title           VARCHAR(200)    NOT NULL,
   content         TEXT            NOT NULL,
   priority        ENUM('HIGH','MEDIUM','LOW') NOT NULL,
