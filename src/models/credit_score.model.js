@@ -67,8 +67,10 @@ export default class ExpenseCategoryModel {
         const [result] = await dbPool.execute(sql, [data.user_id, data.score, data.score_tier, data.score_breakdown]);
         return result.insertId;
     }
-    static async addCreditScoreRecommendation(data) {
-        
+    static async addCreditScoreRecommendation(user_id, credit_score_id, recommendation_data) {
+        const sql = "INSERT INTO recommendations (user_id, credit_score_id, type, title, content, priority) VALUES (?, ?, ?, ?, ?, ?)";
+        const [result] = await dbPool.execute(sql, [user_id, credit_score_id, recommendation_data.type, recommendation_data.title, recommendation_data.content, recommendation_data.priority]);
+        return result.insertId;
     }
     static async getCreditScore(user_id) {
         const sql = "SELECT * FROM credit_scores WHERE user_id = ? AND" +  
