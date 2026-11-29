@@ -93,8 +93,9 @@ export default class HealhScoreModel {
 
     // Lấy 1 health_score cụ thể theo id và user_id
     static async getHealthScoreById(id, user_id) {
-        const sql = `SELECT * FROM financial_scores
-                     WHERE id = ? AND user_id = ?`;
+        const sql = `SELECT fc.*, r.content FROM financial_scores fc join recommendations r 
+                     ON fc.id = r.financial_score_id 
+                     WHERE fc.id = ? AND fc.user_id = ?`;
         const [rows] = await pool.execute(sql, [id, user_id]);
         return rows[0] ?? null;
     }

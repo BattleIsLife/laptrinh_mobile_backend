@@ -106,6 +106,7 @@ export const calculateHealthScore = async (req, res) => {
                             ? getPointDTI(dti.result)*0.3 + getPointSavingRate(saving_rate.result)*0.25 + getPointCashflow(cashflow_recent.result)*0.25 + getPointEmergencyFundMonths(emergency_fund_months.result) * 0.2 
                             : null;
         
+        let title_and_content = null;
         if(health_score !== null)
         {
             const snapshotId = await HealthScoreModel.addSnapshot(user.id, health_score, 
@@ -118,7 +119,7 @@ export const calculateHealthScore = async (req, res) => {
                                                         emergency_fund_months.result
                                                     );
 
-            const title_and_content = getRecTitleAndContent(health_score);
+            title_and_content = getRecTitleAndContent(health_score);
             
             await HealthScoreModel.addRecommendation(user.id, snapshotId, getRecType(saving_rate.result, 
                                                                                      emergency_fund_months.result,
@@ -131,11 +132,12 @@ export const calculateHealthScore = async (req, res) => {
 
         return res.status(200).json({
             status: "success",
-            dti: dti,
-            saving_rate: saving_rate,
-            emergency_fund_months: emergency_fund_months,
-            cashflow_recent: cashflow_recent,
+            dti: getPointDTI(dti.result),
+            saving_rate: getPointSavingRate(saving_rate.result),
+            emergency_fund_months: getPointEmergencyFundMonths(emergency_fund_months.result),
+            cashflow_recent: getPointCashflow(cashflow_recent.result),
             health_score: health_score,
+            recommendation: title_and_content.content ?? null,
             message: health_score !== null ? "Đã tính toán điểm sức khỏe tài chính thành công" : "Thiếu dữ liệu tính toán"
         });
     } catch (error) {
