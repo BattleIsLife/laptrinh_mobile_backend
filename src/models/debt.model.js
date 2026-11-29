@@ -18,29 +18,64 @@ const DEBT_UPDATE_FIELDS = new Set([
 ]);
 
 export default class DebtModel {
-static async refreshStatuses(userId) {
-    await pool.execute(
-        `UPDATE debt_payments AS payment
-         JOIN debts AS debt ON debt.id = payment.debt_id
-         SET payment.status = CASE
-             WHEN payment.amount_paid = 0 AND payment.due_date < CURDATE() THEN 'MISSED'
-             WHEN payment.amount_paid = 0 THEN 'PENDING'
-             WHEN payment.amount_paid >= payment.amount_due 
-                  AND payment.payment_date <= payment.due_date THEN 'PAID'
-             WHEN payment.amount_paid >= payment.amount_due THEN 'LATE'
-             ELSE 'MISSED'  -- quá hạn nhưng trả một phần → MISSED
-         END,
-         payment.is_late = CASE
-             WHEN payment.due_date < CURDATE() AND payment.amount_paid < payment.amount_due THEN TRUE
-             WHEN payment.payment_date > payment.due_date THEN TRUE
-             ELSE FALSE
-         END,
-         payment.days_late = GREATEST(DATEDIFF(CURDATE(), payment.due_date), 0)
-         WHERE debt.user_id = ?
-           AND (payment.due_date < CURDATE() OR payment.amount_paid > 0)`,
-        [userId]
-    );
-}
+
+    static computePaymentStatus(amountPaid, amountDue, dueDate, paymentDate, now = new Date()) {
+        const isOverdue = new Date(dueDate) < now;
+        const isPaid = amountPaid >= amountDue;
+        const isPartial = amountPaid > 0 && amountPaid < amountDue;
+
+        if (isPaid) {
+            if (paymentDate && new Date(paymentDate) > new Date(dueDate)) {
+                return 'LATE';
+            }
+            return 'PAID';
+        }
+
+        if (isPartial) {
+            return isOverdue ? 'MISSED' : 'PENDING';
+        }
+
+        return isOverdue ? 'MISSED' : 'PENDING';
+    }
+
+    static computeIsLate(amountPaid, amountDue, dueDate, paymentDate, now = new Date()) {
+        if (paymentDate && new Date(paymentDate) > new Date(dueDate)) return true;
+        if (amountPaid < amountDue && new Date(dueDate) < now) return true;
+        return false;
+    }
+
+    static computeDaysLate(dueDate, now = new Date()) {
+        const diff = now - new Date(dueDate);
+        return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+    }
+
+    static async refreshStatuses(userId) {
+        const now = new Date();
+        const [payments] = await pool.execute(
+            `SELECT payment.id, payment.amount_paid, payment.amount_due, 
+                    payment.due_date, payment.payment_date
+             FROM debt_payments AS payment
+             JOIN debts AS debt ON debt.id = payment.debt_id
+             WHERE debt.user_id = ?
+               AND (payment.due_date < ? OR payment.amount_paid > 0)`,
+            [userId, dateToString(now)]
+        );
+
+        for (const p of payments) {
+            const status = this.computePaymentStatus(
+                p.amount_paid, p.amount_due, p.due_date, p.payment_date, now
+            );
+            const isLate = this.computeIsLate(
+                p.amount_paid, p.amount_due, p.due_date, p.payment_date, now
+            );
+            const daysLate = this.computeDaysLate(p.due_date, now);
+
+            await pool.execute(
+                `UPDATE debt_payments SET status = ?, is_late = ?, days_late = ? WHERE id = ?`,
+                [status, isLate, daysLate, p.id]
+            );
+        }
+    }
 
     static async getDebts(userId) {
         await this.refreshStatuses(userId);
@@ -66,35 +101,39 @@ static async refreshStatuses(userId) {
         try {
             await connection.beginTransaction();
             transactionStarted = true;
-        const remainingAmount = toMinorUnits(debtData.remaining_amount);
-        const monthlyPayment = toMinorUnits(debtData.monthly_payment);
-        if (remainingAmount > 0n && monthlyPayment <= 0n) {
-            const error = new Error("monthly_payment phải lớn hơn 0 khi còn dư nợ");
-            error.code = "INVALID_MONTHLY_PAYMENT";
-            throw error;
-        }
-        const status = remainingAmount === 0n ? "SETTLED" : "ACTIVE";
-        const [result] = await connection.execute(
-            `INSERT INTO debts (
-                user_id, lender_name, debt_type, total_amount, remaining_amount,
-                credit_limit, monthly_payment, interest_rate, start_date, end_date,
-                due_day_of_month, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-                userId,
-                debtData.lender_name,
-                debtData.debt_type,
-                String(debtData.total_amount),
-                String(debtData.remaining_amount),
-                String(debtData.credit_limit ?? 0),
-                String(debtData.monthly_payment),
-                String(debtData.interest_rate ?? 0),
-                debtData.start_date,
-                debtData.end_date ?? null,
-                debtData.due_day_of_month ?? 1,
-                status
-            ]
-        );
+
+            const remainingAmount = toMinorUnits(debtData.remaining_amount);
+            const monthlyPayment = toMinorUnits(debtData.monthly_payment);
+
+            if (remainingAmount > 0n && monthlyPayment <= 0n) {
+                const error = new Error("monthly_payment phải lớn hơn 0 khi còn dư nợ");
+                error.code = "INVALID_MONTHLY_PAYMENT";
+                throw error;
+            }
+
+            const status = remainingAmount === 0n ? "SETTLED" : "ACTIVE";
+            const [result] = await connection.execute(
+                `INSERT INTO debts (
+                    user_id, lender_name, debt_type, total_amount, remaining_amount,
+                    credit_limit, monthly_payment, interest_rate, start_date, end_date,
+                    due_day_of_month, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    userId,
+                    debtData.lender_name,
+                    debtData.debt_type,
+                    String(debtData.total_amount),
+                    String(debtData.remaining_amount),
+                    String(debtData.credit_limit ?? 0),
+                    String(debtData.monthly_payment),
+                    String(debtData.interest_rate ?? 0),
+                    debtData.start_date,
+                    debtData.end_date ?? null,
+                    debtData.due_day_of_month ?? 1,
+                    status
+                ]
+            );
+
             if (remainingAmount > 0n) {
                 const debtId = result.insertId;
                 const dueDay = Number(debtData.due_day_of_month ?? 1);
@@ -102,39 +141,58 @@ static async refreshStatuses(userId) {
                 const endDate = debtData.end_date
                     ? new Date(`${debtData.end_date}T00:00:00Z`)
                     : null;
-                let scheduledRemaining = remainingAmount;
-                let year = startDate.getUTCFullYear();
-                let month = startDate.getUTCMonth() + 1;
 
-                while (scheduledRemaining > 0n) {
+                const dueDates = [];
+                let year = startDate.getUTCFullYear();
+                let month = startDate.getUTCMonth() + 2; // Kỳ đầu = tháng SAU start_date
+
+                while (true) {
                     const firstDayNextMonth = new Date(Date.UTC(year, month, 1));
                     year = firstDayNextMonth.getUTCFullYear();
                     month = firstDayNextMonth.getUTCMonth();
 
                     const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
                     const dueDate = new Date(Date.UTC(year, month, Math.min(dueDay, lastDay)));
-                    if (endDate && dueDate > endDate) {
-                        break;
-                    }
 
-                    const amountDue = scheduledRemaining < monthlyPayment
-                        ? scheduledRemaining
-                        : monthlyPayment;
-                    await connection.execute(
-                        `INSERT INTO debt_payments (debt_id, due_date, amount_due)
-                         VALUES (?, ?, ?)`,
-                        [
-                            debtId,
-                            dueDate.toISOString().slice(0, 10),
-                            fromMinorUnits(amountDue)
-                        ]
-                    );
-                    scheduledRemaining -= amountDue;
+                    if (endDate && dueDate > endDate) break;
+                    dueDates.push(dueDate);
 
-                    if (!endDate && scheduledRemaining === 0n) {
-                        break;
-                    }
                     month += 1;
+                }
+
+                const n = dueDates.length;
+                if (n === 0) {
+                    const error = new Error("Không thể sinh kỳ thanh toán (kiem tra start_date, end_date, due_day_of_month)");
+                    error.code = "NO_INSTALLMENTS_GENERATED";
+                    throw error;
+                }
+
+                const baseAmount = remainingAmount / BigInt(n);
+                const remainder = remainingAmount % BigInt(n);
+
+                for (let i = 0; i < n; i++) {
+                    let amountDue = baseAmount;
+                    if (i === n - 1) {
+                        amountDue += remainder; // Kỳ cuối nhận phần lẻ
+                    }
+
+                    await connection.execute(
+                        `INSERT INTO debt_payments (debt_id, due_date, amount_due) VALUES (?, ?, ?)`,
+                        [debtId, dueDates[i].toISOString().slice(0, 10), fromMinorUnits(amountDue)]
+                    );
+                }
+
+                if (endDate) {
+                    const [checkRows] = await connection.execute(
+                        `SELECT SUM(amount_due) as total_due FROM debt_payments WHERE debt_id = ?`,
+                        [debtId]
+                    );
+                    const totalDue = toMinorUnits(checkRows[0].total_due);
+                    if (totalDue < remainingAmount) {
+                        const error = new Error("ngày kết thúc quá sớm, không thể xếp hết dư nợ vào lịch");
+                        error.code = "END_DATE_TOO_EARLY";
+                        throw error;
+                    }
                 }
             }
 
