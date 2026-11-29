@@ -192,11 +192,38 @@ export const getCreditScoreHistory = async (req, res) => {
 
 export const getCreditScoreRecommendation = async (req, res) => {
     try {
-
+        // Kiểm tra người dùng có tồn tại
+        const user_id = parseInt(req.user.id);
+        const profile = await UserModel.getProfile(user_id);
+        if (!profile) {
+            return res.status(404).json({
+                status: "false",
+                message: 'Người dùng không tồn tại'
+            });
+        }
+        // Kiểm tra mã điểm tín dụng
+        const credit_score_id = parseInt(req.params.id);
+        if (!isValidId(credit_score_id)) {
+            return res.status(400).send({
+                status: "false",
+                message: "Mã điểm tín dụng không hợp lệ"
+            });
+        }
+        const recommendation_data = await CreditScoreModel.getCreditScoreRecommendation(user_id, credit_score_id);
+        if(recommendation_data.length == 0){
+            return res.status(404).send({
+                status: "success",
+                message: "Không tìm thấy khuyến nghị ứng với mã điểm tín dụng"
+            });
+        }
+        const score_breakdown = await CreditScoreModel.getCreditScoreBreakdownByID(credit_score_id);
+        // console.log(score_breakdown);
+        const final_data = addCurrentAndTarget(score_breakdown, recommendation_data);
+        // console.log(final_data);
         return res.status(200).send({
             status: "success",
             message: "Lấy khuyến nghị điểm tín dụng thành công",
-            data: {}
+            data: recommendation_data
         });
     } catch (error) {
         console.log(error.message);
@@ -463,6 +490,7 @@ function calculateScoreChange(credit_score_history){
 }
 
 function createRecommendationData(debt_payment_rate, utilization_rate, age, mix, new_application){
+    // Tạo mảng dữ liệu để lưu gợi ý theo từng chỉ số 
     const recommendations = {};
     const debt_payment_info = convertDebtScore(debt_payment_rate);
     const debt_payment_recommend = {
@@ -512,3 +540,79 @@ function createRecommendationData(debt_payment_rate, utilization_rate, age, mix,
 
     return recommendations;
 }
+
+function addCurrentAndTarget(score_breakdown, recommendation_data){
+    const temp = recommendation_data;
+    for(let i = 0; i < temp.length; i++){
+        switch(temp[i].type){
+            case "PAYMENT": {
+                temp[i].current = score_breakdown.payment.result;
+                temp[i].target = getDebtPaymentTarget(score_breakdown.payment.result);
+                break;
+            }
+            case "UTILIZATION": {
+                temp[i].current = score_breakdown.utilization.result;
+                temp[i].target = getUtilizationtTarget(score_breakdown.utilization.result);
+                break;
+            }
+            case "AGE": {
+                temp[i].current = score_breakdown.age.result;
+                temp[i].target = getAgeTarget(score_breakdown.age.result);
+                break;
+            }
+            case "MIX": {
+                temp[i].current = score_breakdown.mix.result;
+                temp[i].target = "";
+                break;
+            }
+            case "NEW": {
+                temp[i].current = score_breakdown.new.result;
+                temp[i].target = "";
+                break;
+            }
+        }
+    }
+    return temp;
+}
+
+function getDebtPaymentTarget(debt_payment){
+    if (debt_payment < 50) {  // P < 50
+        return ">=50%"
+    } else if (debt_payment < 70) { // 50 <= P < 70
+        return ">=70%"
+    } else if (debt_payment < 85) { // 70 <= P < 85
+        return ">=85%"
+    } else if (debt_payment < 95) { // 85 <= P < 95
+        return ">=95%"
+    }
+    return "đạt mức tối đa";
+}
+
+function getUtilizationtTarget(utilization){
+    if (utilization > 90) { // U > 90
+        return "<=90%"
+    } else if (utilization > 70) { // 70 < U <= 90 
+        return "<=70%"
+    } else if (utilization > 50) { // 50 < U <= 70 
+        return "<=50%"
+    } else if (utilization > 30) { // 30 < U <= 50 
+        return "<=30%"
+    } else if (utilization > 10) { // 10 < U <= 30 
+        return "<=10%"
+    } 
+    return "vượt mức khuyến nghị"
+}
+
+function getAgeTarget(age) {
+    if (age <= 1) {
+        return ">1 năm"
+    } else if (age <= 3) {
+        return ">3 năm"
+    } else if (age <= 5) {
+        return ">5 năm"
+    } else if (age <= 7) {
+        return ">7 năm"
+    } 
+    return "vượt mức khuyến nghị"
+}
+

@@ -84,7 +84,14 @@ export default class ExpenseCategoryModel {
         const [rows] = await dbPool.execute(sql, [user_id]);
         return rows;
     }
-    static async getCreditScoreRecommendation(score_id) {
-
+    static async getCreditScoreBreakdownByID(score_id){
+        const sql = "SELECT score_breakdown FROM credit_scores WHERE id = ?";
+        const [rows] = await dbPool.execute(sql, [score_id]);
+        return rows[0].score_breakdown;
+    }
+    static async getCreditScoreRecommendation(user_id, score_id) {
+        const sql = "SELECT title, content, type, priority, is_read FROM recommendations WHERE user_id = ? AND credit_score_id = ?";
+        const [rows] = await dbPool.execute(sql, [user_id, score_id]);
+        return rows;
     }
 }
