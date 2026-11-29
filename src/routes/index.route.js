@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import checkHealthRoute from './checkHealth.route.js';
 import profileRoute from './profile.routes.js';
-
 import authRoute from './auth.route.js';
 import testAuth from './testAuth.route.js';
 import creditAccoutRoute from './credit_account.route.js';
@@ -10,7 +9,8 @@ import incomeRoute from './income.route.js';
 import savingRoute from './saving.route.js';
 import expenseRoute from './expense.route.js'
 import categoryExpenseRoute from './expense_category.route.js'
-
+import debtRoute from './debt.route.js';
+import debtPaymentRoute from './debt_payment.route.js';
 
 import healthScoreRoute from './health_score.route.js'
 
@@ -28,4 +28,6 @@ router.use(expenseRoute);
 router.use(categoryExpenseRoute);
 
 router.use(healthScoreRoute);
+router.use(debtRoute);
+router.use(debtPaymentRoute);
 export default router;
