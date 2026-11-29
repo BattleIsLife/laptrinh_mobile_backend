@@ -64,7 +64,7 @@ export const calculateHealthScore = async (req, res) => {
         
         if(health_score !== null)
         {
-            await HealthScoreModel.addSnapshot(user.id, health_score, 
+            const snapshotId = await HealthScoreModel.addSnapshot(user.id, health_score, 
                                                         getHealthScoreRisk(health_score), 
                                                         getPointSavingRate(saving_rate.result), 
                                                         getPointDTI(dti.result),
@@ -73,6 +73,16 @@ export const calculateHealthScore = async (req, res) => {
                                                         saving_rate.result,
                                                         emergency_fund_months.result
                                                     );
+
+            const title_and_content = getRecTitleAndContent(health_score);
+            
+            await HealthScoreModel.addRecommendation(user.id, snapshotId, getRecType(saving_rate.result, 
+                                                                                     emergency_fund_months.result,
+                                                                                     cashflow_recent.result,
+                                                                                     dti.result,),
+                                                                          title_and_content.title,
+                                                                        title_and_content.content,
+                                                                    getHealthScoreRisk(health_score));
         }
 
         return res.status(200).json({
@@ -328,4 +338,73 @@ const getHealthScoreRisk = (score) => {
     if (score >= 33)
         return "MEDIUM";
     return "HIGH";
+}
+
+const getRecTitleAndContent = (health_score) => {
+    const today = new Date();
+
+    const dd = String(today.getDate()).padStart(2, '0');
+    const mm = String(today.getMonth() + 1).padStart(2, '0'); // January is 0!
+    const yyyy = today.getFullYear();
+
+    const formattedDate = `${dd}-${mm}-${yyyy}`;
+    const baseTitle = `Tình hình chấm điểm sức khỏe tài chính ngày ${formattedDate}`;
+
+    if (health_score == null) {
+        return {
+            title: baseTitle,
+            content: "Hệ thống chưa có đủ dữ liệu tài chính để tổng hợp điểm sức khỏe tài chính và đưa ra khuyến nghị. Vui lòng cập nhật đầy đủ thông tin thu nhập, chi tiêu, khoản nợ và quỹ tiết kiệm."
+        };
+    }
+
+    const roundedScore = Math.round(health_score);
+
+    if (health_score >= 80) {
+        return {
+            title: `${baseTitle} - Rất tốt`,
+            content: `Điểm sức khỏe tài chính của bạn đạt ${roundedScore}/100, ở mức rất tốt (rủi ro thấp). Các chỉ số về nợ, tiết kiệm, dòng tiền và quỹ dự phòng đang được kiểm soát hiệu quả. Hãy tiếp tục duy trì thói quen quản lý tài chính hiện tại và phân bổ khoản tích lũy cho các mục tiêu dài hạn.`
+        };
+    }
+
+    if (health_score >= 66) {
+        return {
+            title: `${baseTitle} - Ổn định`,
+            content: `Điểm sức khỏe tài chính của bạn đạt ${roundedScore}/100, ở mức ổn định (rủi ro thấp). Nhìn chung tình hình tài chính đang đi đúng hướng, tuy nhiên bạn vẫn có thể rà soát thêm các chỉ số thành phần để tối ưu tỷ lệ tiết kiệm và quỹ dự phòng.`
+        };
+    }
+
+    if (health_score >= 50) {
+        return {
+            title: `${baseTitle} - Trung bình`,
+            content: `Điểm sức khỏe tài chính của bạn đạt ${roundedScore}/100, ở mức trung bình (rủi ro trung bình). Một số khía cạnh tài chính cần được theo dõi sát sao hơn. Hãy ưu tiên cân đối chi tiêu, duy trì dòng tiền dương và từng bước gia tăng quỹ dự phòng.`
+        };
+    }
+
+    if (health_score >= 33) {
+        return {
+            title: `${baseTitle} - Cần chú ý`,
+            content: `Điểm sức khỏe tài chính của bạn đạt ${roundedScore}/100, ở mức dưới trung bình (rủi ro trung bình). Áp lực chi tiêu hoặc nghĩa vụ nợ đang ảnh hưởng đến sự ổn định tài chính. Hãy rà soát lại các khoản chi không thiết yếu và lập kế hoạch cải thiện tỷ lệ tiết kiệm.`
+        };
+    }
+
+    return {
+        title: `${baseTitle} - Cảnh báo`,
+        content: `Điểm sức khỏe tài chính của bạn đạt ${roundedScore}/100, đang ở mức cảnh báo (rủi ro cao). Tình hình tài chính hiện tại tiềm ẩn nhiều áp lực về nợ, dòng tiền hoặc thiếu hụt quỹ dự phòng. Hãy ưu tiên cắt giảm chi tiêu không thiết yếu, hạn chế phát sinh thêm nợ và tập trung ổn định dòng tiền hàng tháng.`
+    };
+}
+
+const getRecType = (saving_rate, emergency_fund_months, cashflow_recent, dti = null) => {
+    const candidates = [
+        { type: "SAVING", score: getPointSavingRate(saving_rate) },
+        { type: "EMERGENCY", score: getPointEmergencyFundMonths(emergency_fund_months) },
+        { type: "CASHFLOW", score: Array.isArray(cashflow_recent) ? getPointCashflow(cashflow_recent) : null },
+        { type: "DEBT", score: getPointDTI(dti) }
+    ].filter(item => item.score !== null);
+
+    if (candidates.length === 0) {
+        return "SAVING";
+    }
+
+    candidates.sort((a, b) => a.score - b.score);
+    return candidates[0].type;
 }

@@ -75,4 +75,12 @@ export default class HealhScoreModel {
         return rows.insertId ?? null;
     }
 
+    // Thêm recommendations
+    static async addRecommendation(user_id, financial_score_id, type, title, content, priority) {
+        const sql = `INSERT INTO recommendations(user_id, financial_score_id, type, title, content, priority)
+                     VALUES(?, ?, ?, ?, ?, ?)`;
+        const [rows] = await pool.execute(sql, [user_id, financial_score_id, type, title, content, priority]);
+        return rows.insertId ?? null;
+    }
+
 }
