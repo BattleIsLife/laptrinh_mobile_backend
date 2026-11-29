@@ -75,4 +75,21 @@ export default class HealhScoreModel {
         return rows.insertId ?? null;
     }
 
+    // Lấy danh sách health_score theo user_id (mới nhất trước)
+    static async getHealthScoresByUser(user_id) {
+        const sql = `SELECT * FROM financial_scores
+                     WHERE user_id = ?
+                     ORDER BY calculated_at DESC, id DESC LIMIT 5 OFFSET 0`;
+        const [rows] = await pool.execute(sql, [user_id]);
+        return rows;
+    }
+
+    // Lấy 1 health_score cụ thể theo id và user_id
+    static async getHealthScoreById(id, user_id) {
+        const sql = `SELECT * FROM financial_scores
+                     WHERE id = ? AND user_id = ?`;
+        const [rows] = await pool.execute(sql, [id, user_id]);
+        return rows[0] ?? null;
+    }
+
 }

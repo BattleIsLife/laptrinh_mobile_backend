@@ -28,6 +28,50 @@ const getUser = async (req, res) => {
     }
 };
 
+// Lấy danh sách health_score 
+export const getHealthScores = async (req, res) => {
+    const user = await getUser(req, res);
+    if (res.headersSent) return;
+
+    const { health_score_id } = req.query;
+
+    try {
+        if (health_score_id !== undefined && health_score_id !== "") {
+            if (!isValidId(health_score_id)) {
+                return res.status(400).json({
+                    status: "false",
+                    message: "health_score_id không hợp lệ"
+                });
+            }
+
+            const healthScore = await HealthScoreModel.getHealthScoreById(health_score_id, user.id);
+            if (!healthScore) {
+                return res.status(404).json({
+                    status: "false",
+                    message: "Không tìm thấy bản ghi điểm sức khỏe tài chính"
+                });
+            }
+
+            return res.status(200).json({
+                status: "success",
+                data: healthScore
+            });
+        }
+
+        const healthScores = await HealthScoreModel.getHealthScoresByUser(user.id);
+        return res.status(200).json({
+            status: "success",
+            data: healthScores
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            status: "false",
+            message: "Có lỗi xảy ra từ phía máy chủ"
+        });
+    }
+};
+
 export const calculateHealthScore = async (req, res) => {
     const user = await getUser(req, res);
     const { month, year } = req.query;
