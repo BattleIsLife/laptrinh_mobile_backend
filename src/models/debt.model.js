@@ -18,37 +18,29 @@ const DEBT_UPDATE_FIELDS = new Set([
 ]);
 
 export default class DebtModel {
-    static async refreshStatuses(userId) {
-        await pool.execute(
-            `UPDATE debt_payments AS payment
-             JOIN debts AS debt ON debt.id = payment.debt_id
-             SET payment.status = CASE
-                     WHEN payment.amount_paid = 0 THEN 'MISSED'
-                     ELSE 'LATE'
-                 END,
-                 payment.is_late = TRUE,
-                 payment.days_late = GREATEST(DATEDIFF(CURDATE(), payment.due_date), 0)
-             WHERE debt.user_id = ?
-               AND payment.due_date < CURDATE()
-               AND payment.amount_paid < payment.amount_due`,
-            [userId]
-        );
-        await pool.execute(
-            `UPDATE debts AS debt
-             SET status = CASE
-                 WHEN debt.remaining_amount = 0 THEN 'SETTLED'
-                 WHEN EXISTS (
-                     SELECT 1 FROM debt_payments AS payment
-                     WHERE payment.debt_id = debt.id
-                       AND payment.due_date < CURDATE()
-                       AND payment.amount_paid < payment.amount_due
-                 ) THEN 'OVERDUE'
-                 ELSE 'ACTIVE'
-             END
-             WHERE debt.user_id = ?`,
-            [userId]
-        );
-    }
+static async refreshStatuses(userId) {
+    await pool.execute(
+        `UPDATE debt_payments AS payment
+         JOIN debts AS debt ON debt.id = payment.debt_id
+         SET payment.status = CASE
+             WHEN payment.amount_paid = 0 AND payment.due_date < CURDATE() THEN 'MISSED'
+             WHEN payment.amount_paid = 0 THEN 'PENDING'
+             WHEN payment.amount_paid >= payment.amount_due 
+                  AND payment.payment_date <= payment.due_date THEN 'PAID'
+             WHEN payment.amount_paid >= payment.amount_due THEN 'LATE'
+             ELSE 'MISSED'  -- quá hạn nhưng trả một phần → MISSED
+         END,
+         payment.is_late = CASE
+             WHEN payment.due_date < CURDATE() AND payment.amount_paid < payment.amount_due THEN TRUE
+             WHEN payment.payment_date > payment.due_date THEN TRUE
+             ELSE FALSE
+         END,
+         payment.days_late = GREATEST(DATEDIFF(CURDATE(), payment.due_date), 0)
+         WHERE debt.user_id = ?
+           AND (payment.due_date < CURDATE() OR payment.amount_paid > 0)`,
+        [userId]
+    );
+}
 
     static async getDebts(userId) {
         await this.refreshStatuses(userId);

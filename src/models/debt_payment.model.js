@@ -10,105 +10,35 @@ export default class DebtPaymentModel {
              FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
              WHERE debt.user_id = ?
-             ORDER BY payment.due_date ASC, payment.id ASC`,
+             AND payment.amount_paid < payment.amount_due
+             ORDER BY payment.due_date ASC`,
             [userId]
         );
-       const now = new Date();
-        const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-        const toDateString = (value) => value instanceof Date
-            ? `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}-${String(value.getUTCDate()).padStart(2, "0")}`
-            : String(value).slice(0, 10);
-        return rows.filter((payment) => {
-            const dueDay = Number(payment.due_day_of_month);
-            let cutoffYear = today.getUTCFullYear();
-            let cutoffMonth = today.getUTCMonth();
-            if (today.getUTCDate() > dueDay) {
-                cutoffMonth += 1;
-                if (cutoffMonth > 11) {
-                    cutoffMonth = 0;
-                    cutoffYear += 1;
-                }
-            }
-            const lastDay = new Date(Date.UTC(cutoffYear, cutoffMonth + 1, 0)).getUTCDate();
-            const cutoffDay = Math.min(dueDay, lastDay);
-            const cutoff = `${cutoffYear}-${String(cutoffMonth + 1).padStart(2, "0")}-${String(cutoffDay).padStart(2, "0")}`;
-            return toDateString(payment.due_date) <= cutoff;
-        });
+        return rows;
+    }
+        
+     static async getunpaidDebtPayments(userId) {
+        await DebtModel.refreshStatuses(userId);
+        const [rows] = await pool.execute(
+            `SELECT payment.* FROM debt_payments AS payment
+             JOIN debts AS debt ON debt.id = payment.debt_id
+             WHERE debt.user_id = ?
+             AND payment.amount_paid < payment.amount_due
+             ORDER BY payment.due_date ASC`,
+            [userId]
+        );
+        return rows;
     }
 
     static async getDebtPaymentById(id, userId) {
         await DebtModel.refreshStatuses(userId);
         const [rows] = await pool.execute(
-            `SELECT payment.*
-             FROM debt_payments AS payment
+            `SELECT payment.* FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
              WHERE payment.id = ? AND debt.user_id = ?`,
             [id, userId]
         );
         return rows[0] || null;
-    }
-
-    static async createDebtPayment(debtId, userId, paymentData) {
-        const connection = await pool.getConnection();
-        let transactionStarted = false;
-        try {
-            await connection.beginTransaction();
-            transactionStarted = true;
-
-            const [debtRows] = await connection.execute(
-                `SELECT remaining_amount
-                 FROM debts
-                 WHERE id = ? AND user_id = ?
-                 FOR UPDATE`,
-                [debtId, userId]
-            );
-            if (debtRows.length === 0) {
-                await connection.rollback();
-                transactionStarted = false;
-                return null;
-            }
-            const [duplicateRows] = await connection.execute(
-                `SELECT id FROM debt_payments
-                 WHERE debt_id = ? AND due_date = ?
-                 LIMIT 1`,
-                [debtId, paymentData.due_date]
-            );
-            if (duplicateRows.length > 0) {
-                const error = new Error("Đã tồn tại kỳ thanh toán cho ngày đến hạn này");
-                error.code = "DUPLICATE_PAYMENT_SCHEDULE";
-                throw error;
-            }
-            const [scheduledRows] = await connection.execute(
-                `SELECT COALESCE(SUM(amount_due - amount_paid), 0) AS scheduled_amount
-                 FROM debt_payments
-                 WHERE debt_id = ? AND amount_paid < amount_due`,
-                [debtId]
-            );
-            const debtRemaining = toMinorUnits(debtRows[0].remaining_amount);
-            const alreadyScheduled = toMinorUnits(scheduledRows[0].scheduled_amount);
-            const newScheduleAmount = toMinorUnits(paymentData.amount_due);
-            if (alreadyScheduled + newScheduleAmount > debtRemaining) {
-                const error = new Error("Tổng các kỳ thanh toán chưa trả không được vượt dư nợ còn lại");
-                error.code = "SCHEDULE_EXCEEDS_BALANCE";
-                throw error;
-            }
-
-            const [result] = await connection.execute(
-                `INSERT INTO debt_payments (debt_id, due_date, amount_due)
-                 VALUES (?, ?, ?)`,
-                [debtId, paymentData.due_date, String(paymentData.amount_due)]
-            );
-            await connection.commit();
-            transactionStarted = false;
-            return this.getDebtPaymentById(result.insertId, userId);
-        } catch (error) {
-            if (transactionStarted) {
-                await connection.rollback();
-            }
-            throw error;
-        } finally {
-            connection.release();
-        }
     }
 
     static async recordPayment(paymentId, userId, paymentAmount) {
