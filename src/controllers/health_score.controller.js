@@ -308,7 +308,7 @@ const getCashflowMessage = (cashflow) => {
 }
 
 const getPointEmergencyFundMonthsMessage = (months) => {
-    if(months >= null)
+    if(months == null)
         return "Hệ thống chưa có đủ dữ liệu về số tiền tiết kiệm dành cho quỹ khẩn cấp hoặc chi phí thiết yếu hàng tháng."
     if(months >= 6)
         return "Quỹ dự phòng hiện tại có khả năng đáp ứng chi phí thiết yếu trong ít nhất 6 tháng. Hãy tiếp tục duy trì và bảo toàn khoản dự phòng này."
