@@ -137,7 +137,7 @@ export const calculateHealthScore = async (req, res) => {
             emergency_fund_months: getPointEmergencyFundMonths(emergency_fund_months.result),
             cashflow_recent: getPointCashflow(cashflow_recent.result),
             health_score: health_score,
-            recommendation: title_and_content.content ?? null,
+            recommendation: title_and_content !== null ? title_and_content.content : "Thiếu dữ liệu tính toán",
             message: health_score !== null ? "Đã tính toán điểm sức khỏe tài chính thành công" : "Thiếu dữ liệu tính toán"
         });
     } catch (error) {
