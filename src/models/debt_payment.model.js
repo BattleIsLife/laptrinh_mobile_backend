@@ -25,14 +25,14 @@ export default class DebtPaymentModel {
     static async getUnpaidDebtPayments(userId) {
         await DebtModel.refreshStatuses(userId);
         const [rows] = await pool.execute(
-            `SELECT payment.*, 
+            `SELECT payment.*,
                     (payment.amount_due - payment.amount_paid) AS remaining_due,
                     debt.due_day_of_month,
                     debt.lender_name,
                     debt.debt_type
              FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
-             WHERE debt.user_id = ? 
+             WHERE debt.user_id = ?
                AND payment.amount_paid < payment.amount_due
              ORDER BY payment.due_date ASC, payment.id ASC`,
             [userId]

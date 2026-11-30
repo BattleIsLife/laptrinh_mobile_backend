@@ -95,6 +95,50 @@ export default class DebtModel {
         return rows[0] || null;
     }
 
+    static generateInstallments(startDateStr, endDateStr, dueDayOfMonth, remainingAmount) {
+        const dueDay = Number(dueDayOfMonth ?? 1);
+        const startDate = new Date(`${startDateStr}T00:00:00Z`);
+        const endDate = endDateStr ? new Date(`${endDateStr}T00:00:00Z`) : null;
+
+        const dueDates = [];
+        let year = startDate.getUTCFullYear();
+        let month = startDate.getUTCMonth() + 2; // Kỳ đầu = tháng SAU start_date
+
+        while (true) {
+            const firstDayNextMonth = new Date(Date.UTC(year, month, 1));
+            year = firstDayNextMonth.getUTCFullYear();
+            month = firstDayNextMonth.getUTCMonth();
+
+            const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+            const dueDate = new Date(Date.UTC(year, month, Math.min(dueDay, lastDay)));
+
+            if (endDate && dueDate > endDate) break;
+            dueDates.push(dueDate);
+
+            month += 1;
+        }
+
+        const n = dueDates.length;
+        if (n === 0) return [];
+
+        const baseAmount = remainingAmount / BigInt(n);
+        const remainder = remainingAmount % BigInt(n);
+
+        const installments = [];
+        for (let i = 0; i < n; i++) {
+            let amountDue = baseAmount;
+            if (i === n - 1) {
+                amountDue += remainder;
+            }
+            installments.push({
+                due_date: dueDates[i].toISOString().slice(0, 10),
+                amount_due: fromMinorUnits(amountDue)
+            });
+        }
+
+        return installments;
+    }
+
     static async createDebt(userId, debtData) {
         const connection = await pool.getConnection();
         let transactionStarted = false;
@@ -136,53 +180,27 @@ export default class DebtModel {
 
             if (remainingAmount > 0n) {
                 const debtId = result.insertId;
-                const dueDay = Number(debtData.due_day_of_month ?? 1);
-                const startDate = new Date(`${debtData.start_date}T00:00:00Z`);
-                const endDate = debtData.end_date
-                    ? new Date(`${debtData.end_date}T00:00:00Z`)
-                    : null;
+                const installments = this.generateInstallments(
+                    debtData.start_date,
+                    debtData.end_date,
+                    debtData.due_day_of_month,
+                    remainingAmount
+                );
 
-                const dueDates = [];
-                let year = startDate.getUTCFullYear();
-                let month = startDate.getUTCMonth() + 2; // Kỳ đầu = tháng SAU start_date
-
-                while (true) {
-                    const firstDayNextMonth = new Date(Date.UTC(year, month, 1));
-                    year = firstDayNextMonth.getUTCFullYear();
-                    month = firstDayNextMonth.getUTCMonth();
-
-                    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-                    const dueDate = new Date(Date.UTC(year, month, Math.min(dueDay, lastDay)));
-
-                    if (endDate && dueDate > endDate) break;
-                    dueDates.push(dueDate);
-
-                    month += 1;
-                }
-
-                const n = dueDates.length;
-                if (n === 0) {
+                if (installments.length === 0) {
                     const error = new Error("Không thể sinh kỳ thanh toán (kiem tra start_date, end_date, due_day_of_month)");
                     error.code = "NO_INSTALLMENTS_GENERATED";
                     throw error;
                 }
 
-                const baseAmount = remainingAmount / BigInt(n);
-                const remainder = remainingAmount % BigInt(n);
-
-                for (let i = 0; i < n; i++) {
-                    let amountDue = baseAmount;
-                    if (i === n - 1) {
-                        amountDue += remainder; // Kỳ cuối nhận phần lẻ
-                    }
-
+                for (const item of installments) {
                     await connection.execute(
                         `INSERT INTO debt_payments (debt_id, due_date, amount_due) VALUES (?, ?, ?)`,
-                        [debtId, dueDates[i].toISOString().slice(0, 10), fromMinorUnits(amountDue)]
+                        [debtId, item.due_date, item.amount_due]
                     );
                 }
 
-                if (endDate) {
+                if (debtData.end_date) {
                     const [checkRows] = await connection.execute(
                         `SELECT SUM(amount_due) as total_due FROM debt_payments WHERE debt_id = ?`,
                         [debtId]
