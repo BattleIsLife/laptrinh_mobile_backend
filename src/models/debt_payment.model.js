@@ -9,7 +9,9 @@ export default class DebtPaymentModel {
         const [rows] = await pool.execute(
             `SELECT payment.*, 
                     (payment.amount_due - payment.amount_paid) AS remaining_due,
-                    debt.due_day_of_month
+                    debt.due_day_of_month,
+                    debt.lender_name,
+                    debt.debt_type
              FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
              WHERE debt.user_id = ? 
@@ -25,7 +27,9 @@ export default class DebtPaymentModel {
         const [rows] = await pool.execute(
             `SELECT payment.*, 
                     (payment.amount_due - payment.amount_paid) AS remaining_due,
-                    debt.due_day_of_month
+                    debt.due_day_of_month,
+                    debt.lender_name,
+                    debt.debt_type
              FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
              WHERE debt.user_id = ? 
@@ -55,7 +59,9 @@ export default class DebtPaymentModel {
         const [rows] = await pool.execute(
             `SELECT payment.*, 
                     (payment.amount_due - payment.amount_paid) AS remaining_due,
-                    debt.due_day_of_month
+                    debt.due_day_of_month,
+                    debt.lender_name,
+                    debt.debt_type
              FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
              WHERE debt.user_id = ? 
@@ -86,7 +92,9 @@ export default class DebtPaymentModel {
         const [rows] = await pool.execute(
             `SELECT payment.*, 
                     (payment.amount_due - payment.amount_paid) AS remaining_due,
-                    debt.due_day_of_month
+                    debt.due_day_of_month,
+                    debt.lender_name,
+                    debt.debt_type
              FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
              WHERE debt.user_id = ? 
@@ -101,7 +109,12 @@ export default class DebtPaymentModel {
     static async getDebtPaymentById(id, userId) {
         await DebtModel.refreshStatuses(userId);
         const [rows] = await pool.execute(
-            `SELECT payment.* FROM debt_payments AS payment
+            `SELECT payment.*,
+                    debt.due_day_of_month,
+                    debt.lender_name,
+                    debt.debt_type,
+                    debt.remaining_amount
+             FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
              WHERE payment.id = ? AND debt.user_id = ?`,
             [id, userId]
@@ -186,7 +199,7 @@ export default class DebtPaymentModel {
                 Number(totalPaid), Number(amountDue), payment.due_date, actualPaymentDate, now
             );
 
-            const newRemainingDebt = remainingDebt - monthlyPayment;
+            const newRemainingDebt = remainingDebt - amountToRecord;
 
             await connection.execute(
                 `UPDATE debt_payments
