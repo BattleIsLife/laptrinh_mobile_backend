@@ -1,4 +1,4 @@
-import dashboardmodel from '../models/dashboard.model.js';
+import DashboardModel from '../models/dashboard.model.js';
 import { isValidId } from '../utils/debt_validation.js';
 const serverError = (res) => res.status(500).json({
     status: "false",
