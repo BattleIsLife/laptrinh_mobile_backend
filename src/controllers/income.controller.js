@@ -167,24 +167,25 @@ export const getIncomeTransactions = async (req, res) => {
             });
         }
         const { page, month, year } = req.query;
-
         // Kiểm tra xem page trên query string có phải số thật ko
         if (Number.isFinite(Number(page))) {
             const transactions_data = await IncomeModel.getAllIncomeTransactions(user_id, page, month, year);
+            const total_items = transactions_data.length;
             return res.status(200).send({
                 status: "success",
                 message: "Lấy danh sách thu nhập thành công",
                 data: transactions_data,
-                total_items: transactions_data.length
+                total_items: total_items,
             });
         } else {
             // Không phải số thì mặc định dùng page = 0
             const transactions_data = await IncomeModel.getAllIncomeTransactions(user_id, 0, month, year);
+            const total_items = transactions_data.length;
             return res.status(200).send({
                 status: "success",
                 message: "Lấy danh sách thu nhập thành công",
                 data: transactions_data,
-                total_items: transactions_data.length
+                total_items: total_items,
             });
         }
 

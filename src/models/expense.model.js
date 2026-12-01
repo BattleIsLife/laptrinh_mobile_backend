@@ -7,7 +7,7 @@ export default class ExpenseModel {
         const offset = page * 10;
         const sql = "SELECT et.id, et.amount, c.name as category_name, DATE_FORMAT(et.transaction_date, '%Y-%m-%d') as transaction_date, et.description" +
             " FROM expense_transactions et LEFT JOIN categories c ON et.category_id = c.id" + 
-            " WHERE user_id = ? AND MONTH(et.transaction_date) = ? AND YEAR(et.transaction_date) = ? LIMIT 10 OFFSET ?";
+            " WHERE user_id = ? AND MONTH(et.transaction_date) = ? AND YEAR(et.transaction_date) = ? ORDER BY et.transaction_date DESC LIMIT 10 OFFSET ?";
         const [rows] = await dbPool.execute(sql, [user_id, month, year, offset]);
         return rows;
     }

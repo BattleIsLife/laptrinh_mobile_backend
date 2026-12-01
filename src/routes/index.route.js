@@ -12,6 +12,11 @@ import categoryExpenseRoute from './expense_category.route.js'
 import debtRoute from './debt.route.js';
 import debtPaymentRoute from './debt_payment.route.js';
 
+import healthScoreRoute from './health_score.route.js'
+import creditScoreRoute from './credit_score.route.js'
+import financialDataRoute from './financial.route.js'
+
+
 const router = Router();
 router.use(checkHealthRoute);
 router.use(profileRoute);
@@ -23,6 +28,12 @@ router.use(incomeRoute);
 router.use(savingRoute);
 router.use(expenseRoute);
 router.use(categoryExpenseRoute);
+
+router.use(healthScoreRoute);
 router.use(debtRoute);
 router.use(debtPaymentRoute);
+router.use(creditScoreRoute);
+
+router.use(financialDataRoute)
+
 export default router;
