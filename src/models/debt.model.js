@@ -52,7 +52,7 @@ export default class DebtModel {
     static async refreshStatuses(userId) {
         const now = new Date();
         const [payments] = await pool.execute(
-            `SELECT payment.id, payment.amount_paid, payment.amount_due, 
+            `SELECT payment.id, payment.amount_paid, payment.amount_due,
                     payment.due_date, payment.payment_date
              FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
@@ -62,19 +62,37 @@ export default class DebtModel {
         );
 
         for (const p of payments) {
-            const status = this.computePaymentStatus(
-                p.amount_paid, p.amount_due, p.due_date, p.payment_date, now
-            );
-            const isLate = this.computeIsLate(
-                p.amount_paid, p.amount_due, p.due_date, p.payment_date, now
-            );
-            const daysLate = this.computeDaysLate(p.due_date, now);
+            const amountPaid = Number(p.amount_paid);
+            const amountDue = Number(p.amount_due);
+            const dueDate = new Date(p.due_date);
+            const paymentDate = p.payment_date ? new Date(p.payment_date) : null;
+
+            const status = this.computePaymentStatus(amountPaid, amountDue, dueDate, paymentDate, now);
+            const isLate = this.computeIsLate(amountPaid, amountDue, dueDate, paymentDate, now);
+            const daysLate = this.computeDaysLate(dueDate, now);
 
             await pool.execute(
                 `UPDATE debt_payments SET status = ?, is_late = ?, days_late = ? WHERE id = ?`,
                 [status, isLate, daysLate, p.id]
             );
         }
+
+        // Cập nhật debt status dựa trên payment statuses
+        await pool.execute(
+            `UPDATE debts AS d
+             SET d.status = CASE
+                 WHEN d.remaining_amount = 0 THEN 'SETTLED'
+                 WHEN EXISTS (
+                     SELECT 1 FROM debt_payments dp
+                     WHERE dp.debt_id = d.id
+                       AND dp.due_date < ?
+                       AND dp.amount_paid < dp.amount_due
+                 ) THEN 'OVERDUE'
+                 ELSE 'ACTIVE'
+             END
+             WHERE d.user_id = ?`,
+            [dateToString(now), userId]
+        );
     }
 
     static async getDebts(userId) {
