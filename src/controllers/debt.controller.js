@@ -205,6 +205,9 @@ export const createDebt = async (req, res) => {
             data: debt
         });
     } catch (error) {
+        if (error.code === "END_DATE_TOO_EARLY") {
+            return invalidRequest(res, { end_date: error.message });
+        }
         if (error.code === "INVALID_MONTHLY_PAYMENT") {
             return invalidRequest(res, { monthly_payment: error.message });
         }
@@ -249,7 +252,7 @@ export const updateDebt = async (req, res) => {
             data: debt
         });
     } catch (error) {
-        console.error("Failed to update debt:", error);
+        console.error("Cập nhật khoản nợ thất bại:", error);
         return serverError(res);
     }
 };

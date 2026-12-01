@@ -1,3 +1,7 @@
 import {router} from 'express';
 import { getDashboardData } from '../controllers/dashboard.controller.js';
-export const dashboardRouter = router();
+import { verifyToken } from '../middlewares/auth.middleware.js';
+const router = router();
+router.use(verifyToken);
+router.get('/api/dashboard', getDashboardData);
+export default router;
