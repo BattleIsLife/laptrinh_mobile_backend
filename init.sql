@@ -23,18 +23,16 @@ CREATE TABLE users (
 ) ENGINE=InnoDB COMMENT='Người dùng cá nhân';
 
 -- ================================================
--- 2. CATEGORIES — Danh mục thu / chi
+-- 2. EXPENSE_CATEGORIES — Danh mục chi
 -- (Thêm mới so với DB gốc — cần cho expense_transactions)
 -- ================================================
-CREATE TABLE categories (
+CREATE TABLE expense_categories (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name         VARCHAR(100) NOT NULL
                COMMENT 'Ăn uống, Nhà ở, Đi lại, Giải trí...',
   icon         VARCHAR(50)  DEFAULT NULL
-               COMMENT 'Tên icon Flutter: fastfood, home, work...',
-  is_essential BOOLEAN      DEFAULT FALSE
-               COMMENT 'TRUE = chi tiêu thiết yếu (tính quỹ khẩn cấp)'
-) ENGINE=InnoDB COMMENT='Danh mục thu chi';
+               COMMENT 'Tên icon Flutter: fastfood, home, work...'
+) ENGINE=InnoDB COMMENT='Danh mục chi';
 
 -- ================================================
 -- 3. INCOME_TRANSACTIONS — Giao dịch thu nhập
@@ -62,11 +60,13 @@ CREATE TABLE expense_transactions (
   user_id          BIGINT UNSIGNED NOT NULL,
   category_id      INT UNSIGNED    NOT NULL,
   amount           DECIMAL(15,2)   NOT NULL,
+  is_essential BOOLEAN      DEFAULT FALSE
+               COMMENT 'TRUE = chi tiêu thiết yếu (tính quỹ khẩn cấp)',
   transaction_date DATE            NOT NULL,
   description      VARCHAR(255)    DEFAULT NULL,
   created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id)     REFERENCES users(id)      ON DELETE CASCADE,
-  FOREIGN KEY (category_id) REFERENCES categories(id),
+  FOREIGN KEY (category_id) REFERENCES expense_categories(id),
   INDEX idx_user_expense_date (user_id, transaction_date)
 ) ENGINE=InnoDB COMMENT='Lịch sử chi tiêu';
 
@@ -79,14 +79,12 @@ CREATE TABLE debts (
   user_id          BIGINT UNSIGNED NOT NULL,
   lender_name      VARCHAR(150)    NOT NULL
                    COMMENT 'Vietcombank, HomeCredit, Bạn bè...',
-  debt_type        ENUM('CREDIT_CARD','PERSONAL',
+  debt_type        ENUM('PERSONAL',
                         'MORTGAGE','INSTALLMENT') NOT NULL,
   total_amount     DECIMAL(15,2)   NOT NULL
                    COMMENT 'Tổng nợ ban đầu',
   remaining_amount DECIMAL(15,2)   NOT NULL
                    COMMENT 'Dư nợ còn lại (cập nhật sau mỗi lần trả)',
-  credit_limit     DECIMAL(15,2)   DEFAULT 0.00
-                   COMMENT 'Hạn mức thẻ — chỉ dùng khi debt_type=CREDIT_CARD',
   monthly_payment  DECIMAL(15,2)   NOT NULL
                    COMMENT 'Số tiền phải trả hàng tháng — dùng tính DTI',
   interest_rate    DECIMAL(5,2)    DEFAULT 0.00
@@ -145,8 +143,6 @@ CREATE TABLE savings (
   current_amount       DECIMAL(15,2)   DEFAULT 0.00,
   monthly_contribution DECIMAL(15,2)   DEFAULT 0.00
                        COMMENT 'Số tiền đóng góp mỗi tháng',
-  interest_rate        DECIMAL(5,2)    DEFAULT 0.00
-                       COMMENT 'Lãi suất tiết kiệm %/năm',
   target_date          DATE            DEFAULT NULL,
   status               ENUM('ACTIVE','COMPLETED','CANCELLED')
                        DEFAULT 'ACTIVE',
@@ -246,30 +242,9 @@ CREATE TABLE financial_scores (
   INDEX idx_user_financial_calc (user_id, calculated_at)
 ) ENGINE=InnoDB COMMENT='Điểm sức khỏe tài chính';
 
--- ================================================
--- 12. FINANCIAL_SNAPSHOTS — Tổng hợp tài chính theo tháng
--- ================================================
-CREATE TABLE financial_snapshots (
-  id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user_id       BIGINT UNSIGNED NOT NULL,
-  period_month  DATE            NOT NULL
-                COMMENT 'Lưu ngày đầu tháng: 2024-11-01',
-  total_income  DECIMAL(15,2)   DEFAULT 0.00,
-  total_expense DECIMAL(15,2)   DEFAULT 0.00,
-  total_debt    DECIMAL(15,2)   DEFAULT 0.00,
-  total_assets  DECIMAL(15,2)   DEFAULT 0.00,
-  savings_amount DECIMAL(15,2)  DEFAULT 0.00,
-  net_worth     DECIMAL(15,2)   DEFAULT 0.00
-                COMMENT 'Tài sản - Nợ',
-  debt_to_income DECIMAL(5,2)   DEFAULT 0.00,
-  savings_rate  DECIMAL(5,2)    DEFAULT 0.00,
-  created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  UNIQUE KEY uq_user_month (user_id, period_month)
-) ENGINE=InnoDB COMMENT='Snapshot tài chính theo tháng — dùng vẽ biểu đồ xu hướng';
 
 -- ================================================
--- 13. RECOMMENDATIONS — Gợi ý cải thiện
+-- 12. RECOMMENDATIONS — Gợi ý cải thiện
 -- (Thêm credit_score_id link với lần tính điểm)
 -- ================================================
 CREATE TABLE recommendations (
@@ -292,7 +267,7 @@ CREATE TABLE recommendations (
 ) ENGINE=InnoDB COMMENT='Gợi ý cải thiện điểm tín dụng';
 
 -- ================================================
--- 14. NOTIFICATIONS — Thông báo
+-- 13. NOTIFICATIONS — Thông báo
 -- ================================================
 CREATE TABLE notifications (
   id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -309,7 +284,7 @@ CREATE TABLE notifications (
 ) ENGINE=InnoDB COMMENT='Thông báo và nhắc nhở';
 
 -- =================================================
--- 15. CREDIT_APPLICATIONS - Yêu cầu mở tín dụng
+-- 14. CREDIT_APPLICATIONS - Yêu cầu mở tín dụng
 -- =================================================
 CREATE TABLE `credit_applications`(
     id bigint unsigned PRIMARY KEY AUTO_INCREMENT,
@@ -318,4 +293,27 @@ CREATE TABLE `credit_applications`(
     credit_type varchar(100) NOT NULL,
     application_date date NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-)
+);
+
+-- =================================================
+-- 15. BUDGETS - Mục tiêu ngân sách cho chi tiêu
+-- =================================================
+CREATE TABLE budgets (
+    id bigint unsigned AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    category_id INT UNSIGNED NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    month TINYINT NOT NULL,
+    year SMALLINT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (category_id) REFERENCES expense_categories(id),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+-- ================================================
+-- 16. INCOME_TYPE - Danh sách tên các loại thu nhập
+-- ================================================
+CREATE TABLE income_type (
+  name         VARCHAR(50) NOT NULL,
+  icon         VARCHAR(100) 
+) ENGINE=InnoDB COMMENT='Danh sách các loại thu nhập';
