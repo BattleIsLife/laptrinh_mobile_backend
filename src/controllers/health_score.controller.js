@@ -114,10 +114,20 @@ export const calculateHealthScore = async (req, res) => {
             cashflow_recent: cashflow_recent
         }
 
+        let rec_type = null;
+
+        let risk_lvl = null;
+
         if(health_score !== null)
         {
+            rec_type = getRecType(saving_rate.result, 
+                                    emergency_fund_months.result,
+                                    cashflow_recent.result,
+                                    dti.result);
+            risk_lvl = getHealthScoreRisk(health_score);
+            
             const snapshotId = await HealthScoreModel.addSnapshot(user.id, health_score, 
-                                                        getHealthScoreRisk(health_score), 
+                                                       risk_lvl, 
                                                         getPointSavingRate(saving_rate.result), 
                                                         getPointDTI(dti.result),
                                                         getPointCashflow(cashflow_recent.result),
@@ -127,13 +137,10 @@ export const calculateHealthScore = async (req, res) => {
 
             title_and_content = getRecTitleAndContent(health_score);
             
-            await HealthScoreModel.addRecommendation(user.id, snapshotId, getRecType(saving_rate.result, 
-                                                                                     emergency_fund_months.result,
-                                                                                     cashflow_recent.result,
-                                                                                     dti.result,),
+            await HealthScoreModel.addRecommendation(user.id, snapshotId, rec_type,
                                                                           title_and_content.title,
-                                                                        title_and_content.content,
-                                                                    getHealthScoreRisk(health_score));
+                                                                          title_and_content.content,
+                                                                          risk_lvl);
         };
 
         return res.status(200).json({
@@ -142,6 +149,8 @@ export const calculateHealthScore = async (req, res) => {
             saving_rate: getPointSavingRate(saving_rate.result),
             emergency_fund_months: getPointEmergencyFundMonths(emergency_fund_months.result),
             cashflow_recent: getPointCashflow(cashflow_recent.result),
+            risk: risk_lvl,
+            type: rec_type,
             health_score: health_score,
             score_breakdown: score_breakdown,
             recommendation: title_and_content !== null ? title_and_content.content : "Thiếu dữ liệu tính toán",

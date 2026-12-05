@@ -80,8 +80,18 @@ export default class HealhScoreModel {
     }
     // Lấy danh sách health_score theo user_id (mới nhất trước)
     static async getHealthScoresByUser(user_id) {
-        const sql = `SELECT id, user_id, score, risk_level, savings_score, debt_score, cashflow_score, stability_score, calculated_at FROM financial_scores
-                     WHERE user_id = ?
+        const sql = `SELECT fc.id, 
+                            fc.user_id, 
+                            fc.score, 
+                            fc.risk_level, 
+                            r.priority, 
+                            fc.savings_score, 
+                            fc.debt_score, 
+                            fc.cashflow_score, 
+                            fc.stability_score, 
+                            fc.calculated_at FROM financial_scores fc join recommendations r 
+                     ON fc.id = r.financial_score_id 
+                     WHERE fc.user_id = ?
                      ORDER BY calculated_at DESC, id DESC LIMIT 5 OFFSET 0`;
         const [rows] = await pool.execute(sql, [user_id]);
         return rows;
@@ -89,7 +99,19 @@ export default class HealhScoreModel {
 
     // Lấy 1 health_score cụ thể theo id và user_id
     static async getHealthScoreById(id, user_id) {
-        const sql = `SELECT fc.*, r.title, r.content FROM financial_scores fc join recommendations r 
+        const sql = `SELECT fc.id, 
+                            fc.user_id, 
+                            fc.score, 
+                            fc.risk_level, 
+                            r.priority,
+                            fc.savings_score, 
+                            fc.debt_score, 
+                            fc.cashflow_score, 
+                            fc.stability_score, 
+                            r.title, 
+                            r.content,
+                            fc.score_breakdown,
+                            fc.calculated_at FROM financial_scores fc join recommendations r 
                      ON fc.id = r.financial_score_id 
                      WHERE fc.id = ? AND fc.user_id = ?`;
         const [rows] = await pool.execute(sql, [id, user_id]);
