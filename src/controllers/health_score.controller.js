@@ -107,6 +107,13 @@ export const calculateHealthScore = async (req, res) => {
                             : null;
         
         let title_and_content = null;
+        const score_breakdown = {
+            dti: dti,
+            saving_rate: saving_rate,
+            emergency_fund_months: emergency_fund_months,
+            cashflow_recent: cashflow_recent
+        }
+
         if(health_score !== null)
         {
             const snapshotId = await HealthScoreModel.addSnapshot(user.id, health_score, 
@@ -115,8 +122,7 @@ export const calculateHealthScore = async (req, res) => {
                                                         getPointDTI(dti.result),
                                                         getPointCashflow(cashflow_recent.result),
                                                         getPointEmergencyFundMonths(emergency_fund_months.result),
-                                                        saving_rate.result,
-                                                        emergency_fund_months.result
+                                                        JSON.stringify(score_breakdown)
                                                     );
 
             title_and_content = getRecTitleAndContent(health_score);
@@ -128,7 +134,7 @@ export const calculateHealthScore = async (req, res) => {
                                                                           title_and_content.title,
                                                                         title_and_content.content,
                                                                     getHealthScoreRisk(health_score));
-        }
+        };
 
         return res.status(200).json({
             status: "success",
@@ -137,6 +143,7 @@ export const calculateHealthScore = async (req, res) => {
             emergency_fund_months: getPointEmergencyFundMonths(emergency_fund_months.result),
             cashflow_recent: getPointCashflow(cashflow_recent.result),
             health_score: health_score,
+            score_breakdown: score_breakdown,
             recommendation: title_and_content !== null ? title_and_content.content : "Thiếu dữ liệu tính toán",
             message: health_score !== null ? "Đã tính toán điểm sức khỏe tài chính thành công" : "Thiếu dữ liệu tính toán"
         });
@@ -154,7 +161,7 @@ const calculateDTI = async (user_id, monthly_income) => {
     const monthly_payment = await HealthScoreModel.getSumMonthlyPayment(user_id);
     const dti = monthly_income > 0 ? monthly_payment / monthly_income * 100 : null;
     return {
-        result: dti,
+        result: dti !== null ? Number(dti.toFixed(2)) : null,
         message: dtiMessage(dti)
     };
 }
@@ -170,7 +177,7 @@ const calculateSR = async (user_id, month, year) => {
         saving_rate = (sum_income - sum_expense) / sum_income;
     }
     return {
-        result: saving_rate,
+        result: saving_rate !== null ? Number(saving_rate.toFixed(2)) : null,
         message: savingRateMessage(saving_rate)
     };
 }
@@ -186,7 +193,7 @@ const calculateEmergencyFundMonths = async (user_id, month, year) => {
         emergency_fund_months = sum_saving / sum_essential_expense;
     }
     return {
-        result: emergency_fund_months,
+        result: emergency_fund_months !== null ? Number(emergency_fund_months.toFixed(2)) : null,
         message: getPointEmergencyFundMonthsMessage(emergency_fund_months)
     };
 }
@@ -205,7 +212,7 @@ const calculateRecentCashflow = async (user_id, month, year) => {
         else
         {
             const cashflow_value = sum_income - sum_expense;
-            cashflow.push(cashflow_value);
+            cashflow.push(Number(cashflow_value.toFixed(2)));
         }
         month--;
         if(month < 1)
@@ -264,12 +271,18 @@ const getPointEmergencyFundMonths = (emergency_fund_months) => {
 
 const getPointCashflow = (cashflow_value) => {
     let positive = 0;
-    cashflow_value.forEach(element => {
+    for (let index = 0; index < cashflow_value.length; index++) {
+        const element = cashflow_value[index];
         if(element === null)
+        {
             return null;
+        }
         if(element > 0)
+        {
             positive++;
-    });
+        }
+
+    }
     switch (positive) {
         case 3:
             return 100;
