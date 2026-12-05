@@ -233,10 +233,13 @@ CREATE TABLE financial_scores (
                         COMMENT 'Điểm dòng tiền thu chi 0–25',
   stability_score       TINYINT UNSIGNED DEFAULT 0
                         COMMENT 'Điểm ổn định thu nhập 0–25',
-  savings_rate          DECIMAL(5,2)     DEFAULT 0.00
-                        COMMENT 'Tỷ lệ tiết kiệm = (thu-chi)/thu × 100',
-  emergency_fund_months DECIMAL(4,1)     DEFAULT 0.0
-                        COMMENT 'Quỹ khẩn cấp = tiết kiệm / chi thiết yếu/tháng',
+  score_breakdown JSON            NOT NULL
+                  COMMENT '{
+                    "dti": { "result": ..., "message": ... },
+                    "saving_rate": { "result": ..., "message": ... },
+                    "emergency_fund_months": { "result": ..., "message": ... },
+                    "cashflow_recent": { "result": [...], "message": ... },
+                  }',
   calculated_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_user_financial_calc (user_id, calculated_at)
