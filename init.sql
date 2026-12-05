@@ -29,9 +29,7 @@ CREATE TABLE users (
 CREATE TABLE expense_categories (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name         VARCHAR(100) NOT NULL
-               COMMENT 'Ăn uống, Nhà ở, Đi lại, Giải trí...',
-  icon         VARCHAR(50)  DEFAULT NULL
-               COMMENT 'Tên icon Flutter: fastfood, home, work...'
+               COMMENT 'Ăn uống, Nhà ở, Đi lại, Giải trí...'
 ) ENGINE=InnoDB COMMENT='Danh mục chi';
 
 -- ================================================
@@ -43,8 +41,7 @@ CREATE TABLE income_transactions (
   amount           DECIMAL(15,2)   NOT NULL,
   source           VARCHAR(150)    DEFAULT NULL
                    COMMENT 'Nguồn: Công ty ABC, Freelance, Cho thuê nhà...',
-  income_type      ENUM('SALARY','BUSINESS','INVESTMENT','OTHER')
-                   NOT NULL DEFAULT 'SALARY',
+  income_type      VARCHAR(150) NOT NULL,
   transaction_date DATE            NOT NULL,
   description      VARCHAR(255)    DEFAULT NULL,
   created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -59,6 +56,8 @@ CREATE TABLE expense_transactions (
   id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id          BIGINT UNSIGNED NOT NULL,
   category_id      INT UNSIGNED    NOT NULL,
+  name           VARCHAR(150)    DEFAULT NULL
+                   COMMENT 'Tên khoản chi',
   amount           DECIMAL(15,2)   NOT NULL,
   is_essential BOOLEAN      DEFAULT FALSE
                COMMENT 'TRUE = chi tiêu thiết yếu (tính quỹ khẩn cấp)',
@@ -317,6 +316,5 @@ CREATE TABLE budgets (
 -- 16. INCOME_TYPE - Danh sách tên các loại thu nhập
 -- ================================================
 CREATE TABLE income_type (
-  name         VARCHAR(50) NOT NULL,
-  icon         VARCHAR(100) 
+  name         VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB COMMENT='Danh sách các loại thu nhập';
