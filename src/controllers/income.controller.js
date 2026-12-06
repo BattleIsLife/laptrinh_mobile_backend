@@ -1,4 +1,5 @@
 import IncomeModel from "../models/income.model.js";
+import IncomeTypeModel from "../models/income_type.model.js";
 import UserModel from "../models/user.model.js"
 
 const isValidId = (id) => {
@@ -25,9 +26,9 @@ function amountValidator(amount) {
     }
     return { is_valid: true, valid_amount: amount }
 }
-function incomeTypeValidator(income_type) {
-    const valid_income_type = ["SALARY", "BUSINESS", "INVESTMENT", "OTHER"];
-    if (valid_income_type.find((type) => income_type === type) === undefined) {
+async function incomeTypeValidator(income_type) {
+    const valid_income_type = await IncomeTypeModel.getIncomeTypes();
+    if (valid_income_type.find((type) => income_type === type.name) === undefined) {
         return { is_valid: false, message: "Loại thu nhập không hợp lệ" }
     }
     return { is_valid: true, valid_income_type: income_type }
@@ -83,7 +84,7 @@ function createIncomeStatisticArray(statistic, month = now.getMonth() + 1, year 
     // => [{"amount":"15000000.00", "date":"2026-06-01"}, {"amount":"0", "date":"2026-06-02"}, {"amount":"0", "date":"2026-06-03"}, ...]
 
     const daysInMonth = getDaysInMonth(month, year);
-    console.log(daysInMonth);
+    // console.log(daysInMonth);
     const final_statistic = [];
     for (const date of daysInMonth) {
         const total_income_by_date = statistic.find((data) => data.date === date);
@@ -96,23 +97,26 @@ function createIncomeStatisticArray(statistic, month = now.getMonth() + 1, year 
 
     return final_statistic;
 }
-function createIncomeStructureArray(structure, total_income) {
+async function createIncomeStructureArray(structure, total_income) {
     // Mảng ban đầu có dạng: [{income_type:"SALARY", amount:"150000"}, {income_type:"BUSINESS", amount:"20000"}, ...]
     // Tính tỷ lệ và thêm 0 vào những loại thu nhập không có bản ghi trong khoảng thời gian đó 
     // VD: [{"SALARY": 60, "BUSINESS": 40}] => [{"SALARY": 60, "BUSINESS": 40, "INVESTMENT":0, "OTHER":0}]
     const final_structure = {}
-    const INCOME_TYPE = ["SALARY", "BUSINESS", "INVESTMENT", "OTHER"];
+    const INCOME_TYPE = await IncomeTypeModel.getIncomeTypes();
     for (const item of INCOME_TYPE) {
-        // console.log(item);
-        const total_income_by_income_type = structure.find((data) => data.income_type === item);
+        console.log(item);
+        const total_income_by_income_type = structure.find((data) => data.income_type === item.name);
         // Nếu tìm thấy bản ghi chứng tỏ có dữ liệu thu nhập cho loại thu nhập đó
         if (total_income_by_income_type) {
-            final_structure[item] = (Number(total_income_by_income_type.amount) / Number(total_income) * 100).toFixed(2);
+            final_structure[item.name] = (Number(total_income_by_income_type.amount) / Number(total_income) * 100).toFixed(2);
         } else {
-            final_structure[item] = "0";
+            final_structure[item.name] = "0";
         }
     }
-    return final_structure;
+    const desc = Object.fromEntries(
+        Object.entries(final_structure).sort(([, a], [, b]) => b - a)
+    );
+    return desc;
     // return structure;
 }
 
@@ -216,7 +220,7 @@ export const getStatistic = async (req, res) => {
             message: "Lấy thống kê thu nhập thành công",
             total_income: total_income,
             data: createIncomeStatisticArray(statistic, month, year),
-            structure: createIncomeStructureArray(structure, total_income)
+            structure: await createIncomeStructureArray(structure, total_income)
         });
     } catch (error) {
         console.log(error.message);
@@ -254,7 +258,7 @@ export const addIncomeTransaction = async (req, res) => {
         } else {
             valid_data.amount = amount_validator.valid_amount;
         }
-        const income_type_validator = incomeTypeValidator(income_type);
+        const income_type_validator = await incomeTypeValidator(income_type);
         if (income_type_validator.is_valid == false) {
             errors.income_type = income_type_validator.message;
         } else {
@@ -335,7 +339,7 @@ export const updateIncomeTransaction = async (req, res) => {
         } else {
             valid_data.amount = amount_validator.valid_amount;
         }
-        const income_type_validator = incomeTypeValidator(income_type);
+        const income_type_validator = await incomeTypeValidator(income_type);
         if (income_type_validator.is_valid == false) {
             errors.income_type = income_type_validator.message;
         } else {

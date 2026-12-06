@@ -99,6 +99,10 @@ async function createExpenseStructureArray(structure, total_expense) {
             final_structure[category.name] = "0";
         }
     }
+    const desc = Object.fromEntries(
+        Object.entries(final_structure).sort(([, a], [, b]) => b - a)
+    );
+    return desc;
     return final_structure;
     // return structure;
 }
@@ -230,11 +234,20 @@ export const addExpenseTransaction = async (req, res) => {
                 message: 'Người dùng không tồn tại'
             });
         }
-        const { amount, category_id, transaction_date, description } = req.body;
+        const {name, amount, category_id, is_essential, transaction_date, description } = req.body;
         const errors = {}
         const valid_data = {}
         valid_data.user_id = user_id; // gán mã người dùng cần thêm
         // Validate dữ liệu
+        if (!name) {
+            valid_data.name = "";
+        } else {
+            if (name.length > 50) {
+                errors.name = "Tên chi tiêu không được quá 50 ký tự";
+            } else {
+                valid_data.name = name;
+            }
+        }
         const amount_validator = amountValidator(amount);
         if (amount_validator.is_valid == false) {
             errors.amount = amount_validator.message;
@@ -252,6 +265,15 @@ export const addExpenseTransaction = async (req, res) => {
                 errors.category_id = "Không tìm thấy danh mục chi tiêu hoặc danh mục không hợp lệ";
             } else {
                 valid_data.category_id = category_id;
+            }
+        }
+        if(!is_essential){
+            errors.category_id = "Bạn chưa phân loại chi tiêu có thiết yếu";
+        }else{
+            if(is_essential != "0" && is_essential != "1"){
+                errors.category_id = "Dữ liệu phân loại chi tiêu thiết yếu không hợp lệ";
+            }else{
+                valid_data.is_essential = is_essential;
             }
         }
         const transaction_date_validator = transactionDateValidator(transaction_date);
@@ -308,11 +330,20 @@ export const updateExpenseTransaction = async (req, res) => {
                 message: "Không tìm thấy giao dịch chi tiêu để cập nhật"
             });
         }
-        const { amount, category_id, transaction_date, description } = req.body;
+        const {name, amount, category_id, is_essential, transaction_date, description } = req.body;
         const errors = {}
         const valid_data = {}
         valid_data.transaction_id = id; // gán mã giao dịch cần cập nhật
         // Validate dữ liệu
+        if (!name) {
+            valid_data.name = "";
+        } else {
+            if (name.length > 50) {
+                errors.name = "Tên chi tiêu không được quá 50 ký tự";
+            } else {
+                valid_data.name = name;
+            }
+        }
         const amount_validator = amountValidator(amount);
         if (amount_validator.is_valid == false) {
             errors.amount = amount_validator.message;
@@ -330,6 +361,15 @@ export const updateExpenseTransaction = async (req, res) => {
                 errors.category_id = "Không tìm thấy danh mục chi tiêu hoặc danh mục không hợp lệ";
             } else {
                 valid_data.category_id = category_id;
+            }
+        }
+        if(!is_essential){
+            errors.category_id = "Bạn chưa phân loại chi tiêu có thiết yếu";
+        }else{
+            if(is_essential != "0" && is_essential != "1"){
+                errors.category_id = "Dữ liệu phân loại chi tiêu thiết yếu không hợp lệ";
+            }else{
+                valid_data.is_essential = is_essential;
             }
         }
         const transaction_date_validator = transactionDateValidator(transaction_date);
