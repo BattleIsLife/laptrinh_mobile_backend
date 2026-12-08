@@ -108,16 +108,16 @@ async function createIncomeStructureArray(structure, total_income) {
         const total_income_by_income_type = structure.find((data) => data.income_type === item.name);
         // Nếu tìm thấy bản ghi chứng tỏ có dữ liệu thu nhập cho loại thu nhập đó
         if (total_income_by_income_type) {
-            final_structure[item.name] = (Number(total_income_by_income_type.amount) / Number(total_income) * 100).toFixed(2);
+            final_structure[item.name] = {
+                rate: (Number(total_income_by_income_type.amount) / Number(total_income) * 100).toFixed(2),
+                amount: total_income_by_income_type.amount
+            };
         } else {
-            final_structure[item.name] = "0";
+            final_structure[item.name] = {rate: "0", amount: "0"};
         }
     }
-    const desc = Object.fromEntries(
-        Object.entries(final_structure).sort(([, a], [, b]) => b - a)
-    );
-    return desc;
-    // return structure;
+
+    return final_structure;
 }
 
 export const getIncomeTransaction = async (req, res) => {
@@ -170,10 +170,23 @@ export const getIncomeTransactions = async (req, res) => {
                 message: 'Người dùng không tồn tại'
             });
         }
-        const { page, month, year } = req.query;
+        const { page, month, year, q, income_type, min_amount, max_amount, transaction_date_sort } = req.query;
+        const conditions = [];
+        if (q !== undefined && String(q).trim() !== '') {
+            conditions.push(['q', 'LIKE', String(q).trim()]); // q đại diện cột name và description
+        }
+        if (income_type !== undefined) {
+            conditions.push(['income_type', 'IN', income_type]);
+        }
+        if (min_amount !== undefined && min_amount !== '' && Number.isFinite(Number(min_amount))) {
+            conditions.push(['amount', '>=', Number(min_amount)]);
+        }
+        if (max_amount !== undefined && max_amount !== '' && Number.isFinite(Number(max_amount))) {
+            conditions.push(['amount', '<=', Number(max_amount)]);
+        }
         // Kiểm tra xem page trên query string có phải số thật ko
         if (Number.isFinite(Number(page))) {
-            const transactions_data = await IncomeModel.getAllIncomeTransactions(user_id, page, month, year);
+            const transactions_data = await IncomeModel.getAllIncomeTransactions(user_id, page, month, year, conditions, transaction_date_sort);
             const total_items = transactions_data.length;
             return res.status(200).send({
                 status: "success",
@@ -183,7 +196,7 @@ export const getIncomeTransactions = async (req, res) => {
             });
         } else {
             // Không phải số thì mặc định dùng page = 0
-            const transactions_data = await IncomeModel.getAllIncomeTransactions(user_id, 0, month, year);
+            const transactions_data = await IncomeModel.getAllIncomeTransactions(user_id, 0, month, year, conditions, transaction_date_sort);
             const total_items = transactions_data.length;
             return res.status(200).send({
                 status: "success",

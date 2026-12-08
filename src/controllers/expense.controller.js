@@ -94,23 +94,25 @@ async function createExpenseStructureArray(structure, total_expense) {
         const total_expense_by_category = structure.find((data) => data.category_id === category.id);
         // Nếu tìm thấy bản ghi chứng tỏ có dữ liệu chi tiêu cho loại chi tiêu đó
         if (total_expense_by_category) {
-            final_structure[category.name] = (Number(total_expense_by_category.amount) / Number(total_expense) * 100).toFixed(2);
+            final_structure[category.name] = {
+                rate: (Number(total_expense_by_category.amount) / Number(total_expense) * 100).toFixed(2),
+                amount: total_expense_by_category.amount
+            };
         } else {
-            final_structure[category.name] = "0";
+            final_structure[category.name] = {rate: "0", amount: "0"};
         }
     }
-    const desc = Object.fromEntries(
-        Object.entries(final_structure).sort(([, a], [, b]) => b - a)
-    );
-    return desc;
+    
     return final_structure;
-    // return structure;
 }
 function calculateExpenseRate(essential_amount, total_expense) {
     if (total_expense == 0) {
         return 0;
     } else {
-        return (Number(essential_amount) / Number(total_expense) * 100).toFixed(2);
+        return {
+            rate: (Number(essential_amount) / Number(total_expense) * 100).toFixed(2),
+            amount: essential_amount
+        };
     }
 }
 
@@ -164,10 +166,30 @@ export const getExpenseTransactions = async (req, res) => {
                 message: 'Người dùng không tồn tại'
             });
         }
-        const { page, month, year } = req.query;
+        const { page, month, year, q, category_id, is_essential, min_amount, max_amount, transaction_date_sort } = req.query;
+        // Tạo mảng các điều kiện lọc
+        const conditions = [];
+        if (q !== undefined && String(q).trim() !== '') {
+            conditions.push(['q', 'LIKE', String(q).trim()]); // q đại diện cột name và description
+        }
+        if (category_id !== undefined) {
+            conditions.push(['et.category_id', 'IN', category_id]);
+        }
+        if (is_essential === '1' || is_essential === 1) {
+            conditions.push(['et.is_essential', '=', 1]);
+        } else if (is_essential === '0' || is_essential === 0) {
+            conditions.push(['et.is_essential', '=', 0]);
+        }
+        if (min_amount !== undefined && min_amount !== '' && Number.isFinite(Number(min_amount))) {
+            conditions.push(['et.amount', '>=', Number(min_amount)]);
+        }
+        if (max_amount !== undefined && max_amount !== '' && Number.isFinite(Number(max_amount))) {
+            conditions.push(['et.amount', '<=', Number(max_amount)]);
+        }
+
         // Kiểm tra xem page trên query string có phải số thật ko
         if (Number.isFinite(Number(page))) {
-            const transactions_data = await ExpenseModel.getAllExpenseTransactions(user_id, page, month, year);
+            const transactions_data = await ExpenseModel.getAllExpenseTransactions(user_id, page, month, year, conditions, transaction_date_sort);
             const total_items = transactions_data.length;
             return res.status(200).send({
                 status: "success",
@@ -177,7 +199,7 @@ export const getExpenseTransactions = async (req, res) => {
             });
         } else {
             // Không phải số thì mặc định dùng page = 0
-            const transactions_data = await ExpenseModel.getAllExpenseTransactions(user_id, 0, month, year);
+            const transactions_data = await ExpenseModel.getAllExpenseTransactions(user_id, 0, month, year, conditions, transaction_date_sort);
             const total_items = transactions_data.length;
             return res.status(200).send({
                 status: "success",
@@ -234,7 +256,7 @@ export const addExpenseTransaction = async (req, res) => {
                 message: 'Người dùng không tồn tại'
             });
         }
-        const {name, amount, category_id, is_essential, transaction_date, description } = req.body;
+        const { name, amount, category_id, is_essential, transaction_date, description } = req.body;
         const errors = {}
         const valid_data = {}
         valid_data.user_id = user_id; // gán mã người dùng cần thêm
@@ -267,12 +289,12 @@ export const addExpenseTransaction = async (req, res) => {
                 valid_data.category_id = category_id;
             }
         }
-        if(!is_essential){
+        if (!is_essential) {
             errors.category_id = "Bạn chưa phân loại chi tiêu có thiết yếu";
-        }else{
-            if(is_essential != "0" && is_essential != "1"){
+        } else {
+            if (is_essential != "0" && is_essential != "1") {
                 errors.category_id = "Dữ liệu phân loại chi tiêu thiết yếu không hợp lệ";
-            }else{
+            } else {
                 valid_data.is_essential = is_essential;
             }
         }
@@ -330,7 +352,7 @@ export const updateExpenseTransaction = async (req, res) => {
                 message: "Không tìm thấy giao dịch chi tiêu để cập nhật"
             });
         }
-        const {name, amount, category_id, is_essential, transaction_date, description } = req.body;
+        const { name, amount, category_id, is_essential, transaction_date, description } = req.body;
         const errors = {}
         const valid_data = {}
         valid_data.transaction_id = id; // gán mã giao dịch cần cập nhật
@@ -363,12 +385,12 @@ export const updateExpenseTransaction = async (req, res) => {
                 valid_data.category_id = category_id;
             }
         }
-        if(!is_essential){
+        if (!is_essential) {
             errors.category_id = "Bạn chưa phân loại chi tiêu có thiết yếu";
-        }else{
-            if(is_essential != "0" && is_essential != "1"){
+        } else {
+            if (is_essential != "0" && is_essential != "1") {
                 errors.category_id = "Dữ liệu phân loại chi tiêu thiết yếu không hợp lệ";
-            }else{
+            } else {
                 valid_data.is_essential = is_essential;
             }
         }
