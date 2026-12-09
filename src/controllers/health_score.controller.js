@@ -183,7 +183,7 @@ const calculateSR = async (user_id, month, year) => {
     
     if(sum_income !== 0)
     {
-        saving_rate = (sum_income - sum_expense) / sum_income;
+        saving_rate = (sum_income - sum_expense) / sum_income * 100;
     }
     return {
         result: saving_rate !== null ? Number(saving_rate.toFixed(2)) : null,
