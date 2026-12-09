@@ -44,9 +44,9 @@ export default class HealhScoreModel {
     }
 
     static async getSumSaving(user_id){
-        const sql = `SELECT SUM(monthly_contribution) AS sum_saving FROM savings 
+        const sql = `SELECT SUM(current_amount) AS sum_saving FROM savings 
                      WHERE user_id = ? AND 
-                     status = 'ACTIVE'`;
+                     target_date IS NULL`;
         const [rows] = await pool.execute(sql, [user_id])
         return rows[0].sum_saving ?? 0;
     }
