@@ -6,7 +6,6 @@ const SAVING_FIELD = new Set([
     "target_amount", 
     "monthly_contribution", 
     "target_date", 
-    "interest_rate",
     "current_amount",
     "status"
 ]);
@@ -91,11 +90,6 @@ const validateChanges = (body) => {
         if(key === "interest_rate" &&
             (isNotNumber(value) || (value < 0)))
             return "Lãi suất phải là 1 số không âm";
-
-        if(key === "target_date" && (!isValidDate(value) || new Date(value) <= new Date()))
-        {
-            return "Thời gian hoàn thành mục tiêu không hợp lệ, phải lớn hơn ngày hiện tại"
-        }
     }
 
     return null;
@@ -135,14 +129,13 @@ export const addNewSaving = async (req, res) => {
     const user = await getUser(req, res);
     const user_id = user.id;
 
-    const { name, target_amount, monthly_contribution, target_date, interest_rate } = req.body;
+    const { name, target_amount, monthly_contribution, target_date } = req.body;
 
     const body = {
         target_amount: target_amount,
         name: name,
         monthly_contribution: monthly_contribution,
         target_date: target_date,
-        interest_rate: interest_rate
     };
 
     const validationError = validateChanges(body);
@@ -157,9 +150,21 @@ export const addNewSaving = async (req, res) => {
             message: "Đóng góp hàng tháng không được lớn hơn mục tiêu đề ra"
         })
     }
+    console.log(target_date)
+    if(target_date)
+    {
+        if((!isValidDate(target_date) || new Date(target_date) <= new Date()))
+        {
+            return res.status(400).json({
+                status: "false",
+                message: "Thời gian hoàn thành mục tiêu không hợp lệ, phải lớn hơn ngày hiện tại"
+            })
+        }
+    }
+        
 
     try {
-        const id = await SavingModel.create(user_id, name, target_amount, monthly_contribution, target_date, interest_rate);
+        const id = await SavingModel.create(user_id, name, target_amount, monthly_contribution, target_date ?? null);
         if (id) {
             return res.status(200).json({
                 status: "success",
@@ -171,6 +176,7 @@ export const addNewSaving = async (req, res) => {
             message: "Thêm mục tiêu tiết kiệm thất bại"
         })
     } catch (error) {
+        console.log(error)
         return res.status(400).json({
             status: "false",
             message: "Có lỗi xảy ra từ phía máy chủ",
@@ -228,6 +234,17 @@ export const editSaving = async (req, res) => {
             status: "false",
             message: "Tiến độ hiện tại phải là 1 số thập phân dương, tối đa 2 chữ số sau dấu phảy và không được lớn hơn mục tiêu đề ra"
         })
+    }
+
+    if(target_date)
+    {
+        if((!isValidDate(target_date) || new Date(target_date) <= new Date()))
+        {
+            return res.status(400).json({
+                status: "false",
+                message: "Thời gian hoàn thành mục tiêu không hợp lệ, phải lớn hơn ngày hiện tại"
+            })
+        }
     }
 
     if(status && !STATUS.has(status))
