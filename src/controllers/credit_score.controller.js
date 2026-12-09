@@ -109,14 +109,14 @@ export const calculateCreditScore = async (req, res) => {
             }
             const credit_score_id = await CreditScoreModel.saveCreditScore(credit_score_data);
             if (credit_score_id) {
-                // Lưu các khuyến nghị vào CSDL (cần xem xét lại các type trong recommendations)
+               //  Lưu các khuyến nghị vào CSDL
 
-                const recommendations = createRecommendationData(debt_payment_rate, utilization_rate, age, mix, count_new_application);
-                const add_debt_payment_recommend = await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.debt_payment_recommend);
-                const add_utilization_recommend = await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.utilization_recommend);
-                const add_age_recommend = await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.age_recommend);
-                const add_mix_recommend = await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.mix_recommend);
-                const add_new_application_recommend = await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.new_application_recommend);
+                const recommendations = createRecommendationData(calculate_data, debt_payment_rate, utilization_rate, age, mix, count_new_application);
+                await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.debt_payment_recommend);
+                await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.utilization_recommend);
+                await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.age_recommend);
+                await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.mix_recommend);
+                await CreditScoreModel.addCreditScoreRecommendation(user_id, credit_score_id, recommendations.new_application_recommend);
                 return res.status(201).send({
                     status: "success",
                     message: "Tính điểm tín dụng thành công",
@@ -488,34 +488,50 @@ function calculateScoreChange(credit_score_history){
      credit_score_history[credit_score_history.length - 1].change = 0;
      return credit_score_history;
 }
+function formatVND(amount, withSymbol = false) {
+  const num = Number(amount);
+  if (Number.isNaN(num)) return "";
 
-function createRecommendationData(debt_payment_rate, utilization_rate, age, mix, new_application){
+  if (withSymbol) {
+    return new Intl.NumberFormat("vi-VN", {
+      style: "currency",
+      currency: "VND",
+    }).format(num); // Ví dụ: 150.000 ₫
+  }
+
+  return new Intl.NumberFormat("vi-VN").format(num); // Ví dụ: 150.000
+}
+
+function createRecommendationData(calculate_data, debt_payment_rate, utilization_rate, age, mix, new_application){
     // Tạo mảng dữ liệu để lưu gợi ý theo từng chỉ số 
     const recommendations = {};
+    const debt_payment_explain = `Bạn đã thanh toán đúng hạn ${calculate_data.count_paid_debt_payment}/${calculate_data.count_not_pending_debt_payment} kỳ thanh toán.` +
+     ` Do đó Tỷ lệ thanh toán nợ đúng hạn của bạn đạt ${debt_payment_rate}%`;
     const debt_payment_info = convertDebtScore(debt_payment_rate);
     const debt_payment_recommend = {
         title: debt_payment_info.title,
-        content: debt_payment_info.recommendation,
+        content: debt_payment_explain + ". " + debt_payment_info.recommendation,
         type: "PAYMENT",
         priority: debt_payment_info.priority,
     }
-
+    const utilization_explain = `Bạn đã sử dụng ${formatVND(calculate_data.sum_current_balance)} đồng trên tổng hạn mức ${formatVND(calculate_data.sum_credit_limit)} đồng tất cả các thẻ tín dụng.` +
+     ` Do đó Tỷ lệ sử dụng hạn mức của bạn là ${utilization_rate}%`;
     const utilization_info = convertUtilizationScore(utilization_rate);
     const utilization_recommend = {
         title: utilization_info.title,
-        content: utilization_info.recommendation,
+        content: utilization_explain + ". " + utilization_info.recommendation,
         type: "UTILIZATION",
         priority: utilization_info.priority,
     }
-
+    const age_explain = `Bạn có thẻ tín dụng đang sử dụng có thời gian hoạt động dài nhất được mở từ ngày ${calculate_data.oldest_credit_account_opened_date.split('-').reverse().join('-')}.` +
+     ` Tính tới thời điểm hiện tại, thẻ đó đã hoạt động được ${calculate_data.age} năm`;
     const age_info = convertAgeScore(age);
     const age_recommend = {
         title: age_info.title,
-        content: age_info.recommendation,
+        content: age_explain + ". " + age_info.recommendation,
         type: "AGE",
         priority: age_info.priority,
     }
-
     const mix_info = convertMixScore(mix);
     const mix_recommend = {
         title: mix_info.title,
@@ -523,11 +539,17 @@ function createRecommendationData(debt_payment_rate, utilization_rate, age, mix,
         type: "MIX",
         priority: mix_info.priority,
     }
-
+    const date  = new Date();
+    date.setDate(date .getDate() - 365);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0'); // Tháng trong JS tính từ 0-11 nên cần +1
+    const year = date.getFullYear();    
+    const formattedDate = `${day}-${month}-${year}`;
+    const new_application_explain = `Tính từ ngày ${formattedDate} đến hôm nay (12 tháng), bạn đã gửi ${calculate_data.count_new_application} yêu cầu tín dụng mới`;
     const new_application_info = convertNewApplicationScore(new_application);
     const new_application_recommend = {
         title: new_application_info.title,
-        content: new_application_info.recommendation,
+        content: new_application_explain + ". " + new_application_info.recommendation,
         type: "NEW",
         priority: new_application_info.priority,
     }
