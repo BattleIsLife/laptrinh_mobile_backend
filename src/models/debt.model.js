@@ -56,6 +56,7 @@ export default class DebtModel {
              FROM debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
              WHERE debt.user_id = ?
+               AND payment.status = 'PENDING'
                AND (payment.due_date < ? OR payment.amount_paid > 0)`,
             [userId, dateToString(now)]
         );

@@ -257,7 +257,6 @@ export default class DebtPaymentModel {
     }
 
     static async reviewOverduePayments(userId) {
-        await DebtModel.refreshStatuses(userId);
         const [result] = await pool.execute(
             `UPDATE debt_payments AS payment
              JOIN debts AS debt ON debt.id = payment.debt_id
