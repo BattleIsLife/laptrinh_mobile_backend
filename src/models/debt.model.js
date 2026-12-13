@@ -9,7 +9,6 @@ const DEBT_UPDATE_FIELDS = new Set([
     "lender_name",
     "debt_type",
     "total_amount",
-    "credit_limit",
     "monthly_payment",
     "interest_rate",
     "start_date",
@@ -177,7 +176,7 @@ export default class DebtModel {
             const [result] = await connection.execute(
                 `INSERT INTO debts (
                     user_id, lender_name, debt_type, total_amount, remaining_amount,
-                    credit_limit, monthly_payment, interest_rate, start_date, end_date,
+                    monthly_payment, interest_rate, start_date, end_date,
                     due_day_of_month, status
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
@@ -186,7 +185,6 @@ export default class DebtModel {
                     debtData.debt_type,
                     String(debtData.total_amount),
                     String(debtData.remaining_amount),
-                    String(debtData.credit_limit ?? 0),
                     String(debtData.monthly_payment),
                     String(debtData.interest_rate ?? 0),
                     debtData.start_date,
