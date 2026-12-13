@@ -5,7 +5,7 @@ export default class DashboardModel {
     // 1. Thông tin user & số thông báo chưa đọc
     static async getDashboardData(userId) {
         const [userRows] = await pool.execute(
-            `SELECT u.full_name, u.avatar_url,
+            `SELECT u.full_name,
                     (SELECT COUNT(*) FROM notifications WHERE user_id = u.id AND is_read = FALSE) AS unread_notifications
              FROM users u WHERE u.id = ?`,
             [userId]
@@ -82,7 +82,7 @@ export default class DashboardModel {
                 const lower = Number(rankRow?.lower_users || 0);
                 const higherThan = Math.round((lower / total) * 100);
                 const topPct = Math.max(1, 100 - higherThan)
-            communityRank = {top_percentage: pct, higher_than_percentage: higherThan};
+            communityRank = { top_percentage: topPct, higher_than_percentage: higherThan };
         }
 
           // 5. Cảnh báo cần chú ý
@@ -98,7 +98,6 @@ export default class DashboardModel {
         return {
             user_info: {
                 full_name: user.full_name || '',
-                avatar_url: user.avatar_url || null,
                 unread_notifications: Number(user.unread_notifications) || 0
             },
             financial_health: {

@@ -12,7 +12,6 @@ const CREATE_FIELDS = new Set([
     "debt_type",
     "total_amount",
     "remaining_amount",
-    "credit_limit",
     "monthly_payment",
     "interest_rate",
     "start_date",
@@ -24,7 +23,7 @@ const UPDATE_FIELDS = new Set([
     "lender_name",
     "debt_type",
     "total_amount",
-    "credit_limit",
+    "remaining_amount",
     "monthly_payment",
     "interest_rate",
     "start_date",
@@ -65,7 +64,7 @@ const validateDebt = (body, allowedFields, requiredFields = []) => {
         } else if (field === "debt_type"
             && !["CREDIT_CARD", "PERSONAL", "MORTGAGE", "INSTALLMENT"].includes(value)) {
             errorMessage = "debt_type phải là CREDIT_CARD, PERSONAL, MORTGAGE hoặc INSTALLMENT";
-        } else if (["total_amount", "remaining_amount", "credit_limit", "monthly_payment"].includes(field)
+        } else if (["total_amount", "remaining_amount", "monthly_payment"].includes(field)
             && !isValidDecimalNumber(value)) {
             errorMessage = `${field} phải là số không âm, tối đa 13 chữ số nguyên và 2 chữ số thập phân`;
         } else if (field === "interest_rate" && !isValidDecimalNumber(value, 3)) {
@@ -107,9 +106,6 @@ const validateDebtRelationships = (debt) => {
     if (debt.end_date
         && dateToString(debt.end_date) < dateToString(debt.start_date)) {
         errors.end_date = "end_date không được trước start_date";
-    }
-    if (debt.debt_type !== "CREDIT_CARD" && toMinorUnits(debt.credit_limit || 0) > 0n) {
-        errors.credit_limit = "credit_limit chỉ được sử dụng cho debt_type CREDIT_CARD";
     }
     if (toMinorUnits(debt.remaining_amount) > 0n
         && toMinorUnits(debt.monthly_payment) <= 0n) {

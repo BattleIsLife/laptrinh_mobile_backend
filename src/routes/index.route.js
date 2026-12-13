@@ -16,6 +16,7 @@ import debtPaymentRoute from './debt_payment.route.js';
 import healthScoreRoute from './health_score.route.js'
 import creditScoreRoute from './credit_score.route.js'
 import financialDataRoute from './financial.route.js'
+import dashboardRoute from './dashboard.route.js'
 
 import budgetRoute from './budget.route.js'
 
@@ -39,6 +40,7 @@ router.use(debtPaymentRoute);
 router.use(creditScoreRoute);
 
 router.use(financialDataRoute)
+router.use(dashboardRoute)
 
 router.use(budgetRoute)
 
