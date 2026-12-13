@@ -22,10 +22,9 @@ export default class DashboardModel {
 
         // 2b. Lịch sử điểm 5 tháng gần nhất (vẽ biểu đồ)
         const [histRows] = await pool.execute(
-            `SELECT DATE_FORMAT(period_month, 'T%c') AS month,
-                    COALESCE(savings_rate, 0) AS score
-             FROM financial_snapshots WHERE user_id = ?
-             ORDER BY period_month DESC LIMIT 5`,
+            `SELECT CONCAT('T', MONTH(calculated_at)) AS month, score
+             FROM financial_scores WHERE user_id = ?
+             ORDER BY calculated_at DESC LIMIT 5`,
             [userId]
         );
         const history = histRows.reverse().map(r => ({ month: r.month, score: Number(r.score) }));
@@ -56,7 +55,7 @@ export default class DashboardModel {
 
          // 4. Điểm tín dụng mới nhất
         const [csRows] = await pool.execute(
-            `SELECT score, score_tier, dti_ratio, score_breakdown
+            `SELECT score, score_tier, score_breakdown
              FROM credit_scores WHERE user_id = ? ORDER BY calculated_at DESC LIMIT 1`,
             [userId]
         );
