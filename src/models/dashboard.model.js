@@ -22,19 +22,18 @@ export default class DashboardModel {
 
         // 2b. Lịch sử điểm 5 tháng gần nhất (vẽ biểu đồ)
         const [histRows] = await pool.execute(
-            `SELECT DATE_FORMAT(period_month, 'T%c') AS month,
-                    COALESCE(savings_rate, 0) AS score
-             FROM financial_snapshots WHERE user_id = ?
-             ORDER BY period_month DESC LIMIT 5`,
+            `SELECT CONCAT('T', MONTH(calculated_at)) AS month, score
+             FROM financial_scores WHERE user_id = ?
+             ORDER BY calculated_at DESC LIMIT 5`,
             [userId]
         );
         const history = histRows.reverse().map(r => ({ month: r.month, score: Number(r.score) }));
 
-         // 3. Thu nhập & Chi tiêu tháng hiện tại
+        // 3. Thu nhập & Chi tiêu tháng hiện tại
         const now = new Date();
         const year = now.getFullYear()
         const month = now.getMonth();
-        const monthStart = `${year}-${String(month+1).padStart(2, '0')}-01`;
+        const monthStart = `${year}-${String(month + 1).padStart(2, '0')}-01`;
         const nextMonth = now.getMonth() === 11
             ? `${year + 1}-01-01`
             : `${year}-${String(now.getMonth() + 2).padStart(2, '0')}-01`;
@@ -54,9 +53,9 @@ export default class DashboardModel {
         const netCashflow = totalIncome - totalExpense;
         const savingsRate = totalIncome > 0 ? Number(((netCashflow / totalIncome) * 100).toFixed(1)) : 0;
 
-         // 4. Điểm tín dụng mới nhất
+        // 4. Điểm tín dụng mới nhất
         const [csRows] = await pool.execute(
-            `SELECT score, score_tier, dti_ratio, score_breakdown
+            `SELECT score, score_tier, score_breakdown
              FROM credit_scores WHERE user_id = ? ORDER BY calculated_at DESC LIMIT 1`,
             [userId]
         );
@@ -64,7 +63,7 @@ export default class DashboardModel {
 
 
         // 4b. Xếp hạng cộng đồng
-        let communityRank = { top_percentage: 36, higher_than_percentage: 64};
+        let communityRank = { top_percentage: 36, higher_than_percentage: 64 };
         if (cs.score) {
             const userScore = cs.score
             const [[rankRow]] = await pool.execute(
@@ -76,16 +75,16 @@ export default class DashboardModel {
                             FROM credit_scores
                             GROUP BY user_id
                          ) t`,
-               [userScore]
-              );
-                const total = Number(rankRow?.total_users || 1);
-                const lower = Number(rankRow?.lower_users || 0);
-                const higherThan = Math.round((lower / total) * 100);
-                const topPct = Math.max(1, 100 - higherThan)
+                [userScore]
+            );
+            const total = Number(rankRow?.total_users || 1);
+            const lower = Number(rankRow?.lower_users || 0);
+            const higherThan = Math.round((lower / total) * 100);
+            const topPct = Math.max(1, 100 - higherThan)
             communityRank = { top_percentage: topPct, higher_than_percentage: higherThan };
         }
 
-          // 5. Cảnh báo cần chú ý
+        // 5. Cảnh báo cần chú ý
         const [alertRows] = await pool.execute(
             `SELECT id, type, title, content, priority,
                     CASE priority WHEN 'HIGH' THEN 'danger' WHEN 'MEDIUM' THEN 'warning' ELSE 'info' END AS tag_color
