@@ -33,7 +33,6 @@ export default class DebtModel {
         if (isPartial) {
             return isOverdue ? 'MISSED' : 'PENDING';
         }
-
         return isOverdue ? 'MISSED' : 'PENDING';
     }
 
