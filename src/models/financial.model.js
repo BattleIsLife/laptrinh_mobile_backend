@@ -12,12 +12,12 @@ export default class FinancialModel {
         return rows[0].total_expense ?? 0;
     }
     static async getTotalDebtRemainingAmount(user_id) {
-        const sql = "SELECT SUM(remaining_amount) as total_remaining_amount FROM debts WHERE user_id = ? AND status = 'ACTIVE'";
+        const sql = "SELECT SUM(remaining_amount) as total_remaining_amount FROM debts WHERE user_id = ? AND (status = 'ACTIVE' OR status = 'OVERDUE')";
         const [rows] = await dbPool.execute(sql, [user_id]);
         return rows[0] != null ? rows[0].total_remaining_amount : 0;
     }
     static async countDebtActive(user_id) {
-        const sql = "SELECT COUNT(id) as count_active_debt FROM debts WHERE user_id = ? AND status = 'ACTIVE'";
+        const sql = "SELECT COUNT(id) as count_active_debt FROM debts WHERE user_id = ? AND (status = 'ACTIVE' OR status = 'OVERDUE')";
         const [rows] = await dbPool.execute(sql, [user_id]);
         return rows[0].count_active_debt;
     }
