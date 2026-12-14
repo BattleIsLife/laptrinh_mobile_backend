@@ -43,10 +43,11 @@ export default class ExpenseCategoryModel {
         return rows[0].oldest_opened_date ?? null;
     }
     static async getDebtMix(user_id) {
-        // Lấy số khoản vay khác nhau có trạng thái ACTIVE (đang có 3 loại khác nhau trong CSDL)
+        // Lấy số khoản vay khác nhau có trạng thái ACTIVE hoặc OVERDUE (đang có 3 loại khác nhau trong CSDL)
         const active_status = 'ACTIVE';
-        const sql = "SELECT COUNT(DISTINCT(debt_type)) as count FROM debts WHERE user_id = ? AND status = ?";
-        const [rows] = await dbPool.execute(sql, [user_id, active_status]);
+        const overdue_status = 'OVERDUE';
+        const sql = "SELECT COUNT(DISTINCT(debt_type)) as count FROM debts WHERE user_id = ? AND (status = ? OR status = ?)";
+        const [rows] = await dbPool.execute(sql, [user_id, active_status, overdue_status]);
         return rows[0].count;
     }
     static async getCreditAccountMix(user_id) {

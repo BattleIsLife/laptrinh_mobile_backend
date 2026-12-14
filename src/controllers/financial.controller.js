@@ -28,6 +28,12 @@ export const getFinancialData = async (req, res) => {
         const count_saving = await FinancialModel.countSaving(user_id);
         const total_asset = await FinancialModel.getTotalAsset(user_id);
         const count_asset_type = await FinancialModel.countAssetType(user_id);
+
+        let saving_rate = null;
+        if(total_income !== 0)
+        {
+            saving_rate = (total_income - total_expense) / total_income * 100;
+        }
         
         return res.status(200).json({
             status: "success",
@@ -36,6 +42,7 @@ export const getFinancialData = async (req, res) => {
                 net_cash_flow: Number(total_income) - Number(total_expense),
                 total_income: Number(total_income),
                 total_expense: Number(total_expense),
+                saving_rate: saving_rate !== null ? Number(saving_rate.toFixed(2)) : null,
                 debt_active: Number(debt_active),
                 total_remaining_amount: Number(total_remaining_amount),
                 total_saving: Number(total_saving),
