@@ -110,7 +110,7 @@ export default class DashboardModel {
                 status_text: fs.risk_level === 'LOW' ? 'Rất tích cực' : fs.risk_level === 'MEDIUM' ? 'Cần chú ý' : 'Rủi ro cao',
                 rating: fs.risk_level === 'LOW' ? 'Tốt' : fs.risk_level === 'MEDIUM' ? 'Trung bình' : 'Yếu',
                 change_text: changeText,
-                history: history.length ? history : [{ month: 'T5', score: 75 }, { month: 'T6', score: 76 }, { month: 'T7', score: 78 }, { month: 'T8', score: 78 }, { month: 'T9', score: 82 }]
+                history: history
             },
             monthly_finance: {
                 month_year: now.toLocaleString('vi-VN', { month: '2-digit', year: 'numeric' }).replace('/', '/'),

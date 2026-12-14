@@ -276,7 +276,6 @@ export default class DebtModel {
                     }
                 }
             }
-
             await connection.commit();
             transactionStarted = false;
         } catch (error) {
