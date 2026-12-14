@@ -1,5 +1,4 @@
 import pool from "../config/database.js";
-
 export default class DashboardModel {
 
     // 1. Thông tin user & số thông báo chưa đọc
@@ -28,6 +27,12 @@ export default class DashboardModel {
             [userId]
         );
         const history = histRows.reverse().map(r => ({ month: r.month, score: Number(r.score) }));
+        const scoreChange = history.length >= 2
+            ? history[history.length - 1].score - history[history.length - 2].score
+            : null;
+        const changeText = scoreChange === null
+            ? '--'
+            : `${scoreChange > 0 ? '+' : ''}${scoreChange} điểm`;
 
         // 3. Thu nhập & Chi tiêu tháng hiện tại
         const now = new Date();
@@ -104,7 +109,7 @@ export default class DashboardModel {
                 max_score: 100,
                 status_text: fs.risk_level === 'LOW' ? 'Rất tích cực' : fs.risk_level === 'MEDIUM' ? 'Cần chú ý' : 'Rủi ro cao',
                 rating: fs.risk_level === 'LOW' ? 'Tốt' : fs.risk_level === 'MEDIUM' ? 'Trung bình' : 'Yếu',
-                change_text: fs.score ? '+4 điểm' : '--', // TODO: tính delta thực tế
+                change_text: changeText,
                 history: history.length ? history : [{ month: 'T5', score: 75 }, { month: 'T6', score: 76 }, { month: 'T7', score: 78 }, { month: 'T8', score: 78 }, { month: 'T9', score: 82 }]
             },
             monthly_finance: {
