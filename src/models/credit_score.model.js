@@ -74,7 +74,7 @@ export default class ExpenseCategoryModel {
         return result.insertId;
     }
     static async getCreditScore(user_id) {
-        const sql = "SELECT * FROM credit_scores WHERE user_id = ? AND" +  
+        const sql = "SELECT id, user_id, score, score_tier, score_breakdown, model_version, DATE_FORMAT(calculated_at, '%d-%m-%Y') as calculated_at FROM credit_scores WHERE user_id = ? AND" +  
         " calculated_at = (SELECT MAX(calculated_at) FROM credit_scores WHERE user_id = ?) ORDER BY calculated_at DESC";
         const [rows] = await dbPool.execute(sql, [user_id, user_id]);
         return rows[0];
