@@ -16,6 +16,8 @@ const DEBT_UPDATE_FIELDS = new Set([
     "due_day_of_month"
 ]);
 
+const MAX_INSTALLMENTS = 600;
+
 export default class DebtModel {
 
     static computePaymentStatus(amountPaid, amountDue, dueDate, paymentDate, now = new Date()) {
@@ -112,16 +114,32 @@ export default class DebtModel {
         return rows[0] || null;
     }
 
-    static generateInstallments(startDateStr, endDateStr, dueDayOfMonth, remainingAmount) {
+    static generateInstallments(startDateStr, endDateStr, dueDayOfMonth, remainingAmount, monthlyPayment = null) {
         const dueDay = Number(dueDayOfMonth ?? 1);
         const startDate = new Date(`${startDateStr}T00:00:00Z`);
         const endDate = endDateStr ? new Date(`${endDateStr}T00:00:00Z`) : null;
+
+        let maxCount = MAX_INSTALLMENTS;
+        let useMonthlyPayment = false;
+        if (!endDate) {
+            if (!monthlyPayment || monthlyPayment <= 0n) {
+                return [];
+            }
+            const estimatedCount = (remainingAmount + monthlyPayment - 1n) / monthlyPayment;
+            if (estimatedCount > BigInt(MAX_INSTALLMENTS)) {
+                const error = new Error(`Số kỳ thanh toán vượt quá giới hạn tối đa (${MAX_INSTALLMENTS} tháng). Vui lòng tăng monthly_payment hoặc chọn end_date`);
+                error.code = "TOO_MANY_INSTALLMENTS";
+                throw error;
+            }
+            maxCount = Number(estimatedCount);
+            useMonthlyPayment = true;
+        }
 
         const dueDates = [];
         let year = startDate.getUTCFullYear();
         let month = startDate.getUTCMonth() + 2; // Kỳ đầu = tháng SAU start_date
 
-        while (true) {
+        while (dueDates.length < maxCount) {
             const firstDayNextMonth = new Date(Date.UTC(year, month, 1));
             year = firstDayNextMonth.getUTCFullYear();
             month = firstDayNextMonth.getUTCMonth();
@@ -135,13 +153,37 @@ export default class DebtModel {
             month += 1;
         }
 
+        if (endDate && dueDates.length === MAX_INSTALLMENTS) {
+            const firstDayNextMonth = new Date(Date.UTC(year, month, 1));
+            const nextLastDay = new Date(Date.UTC(firstDayNextMonth.getUTCFullYear(), firstDayNextMonth.getUTCMonth() + 1, 0)).getUTCDate();
+            const nextDueDate = new Date(Date.UTC(firstDayNextMonth.getUTCFullYear(), firstDayNextMonth.getUTCMonth(), Math.min(dueDay, nextLastDay)));
+            if (nextDueDate <= endDate) {
+                const error = new Error(`Số kỳ thanh toán vượt quá giới hạn tối đa (${MAX_INSTALLMENTS} tháng). Vui lòng kiểm tra lại end_date`);
+                error.code = "TOO_MANY_INSTALLMENTS";
+                throw error;
+            }
+        }
+
         const n = dueDates.length;
         if (n === 0) return [];
+
+        const installments = [];
+        if (useMonthlyPayment) {
+            let left = remainingAmount;
+            for (let i = 0; i < n; i++) {
+                const amountDue = left > monthlyPayment ? monthlyPayment : left;
+                left -= amountDue;
+                installments.push({
+                    due_date: dueDates[i].toISOString().slice(0, 10),
+                    amount_due: fromMinorUnits(amountDue)
+                });
+            }
+            return installments;
+        }
 
         const baseAmount = remainingAmount / BigInt(n);
         const remainder = remainingAmount % BigInt(n);
 
-        const installments = [];
         for (let i = 0; i < n; i++) {
             let amountDue = baseAmount;
             if (i === n - 1) {
@@ -159,6 +201,7 @@ export default class DebtModel {
     static async createDebt(userId, debtData) {
         const connection = await pool.getConnection();
         let transactionStarted = false;
+        let createdDebtId;
         try {
             await connection.beginTransaction();
             transactionStarted = true;
@@ -194,13 +237,15 @@ export default class DebtModel {
                 ]
             );
 
+            createdDebtId = result.insertId;
+
             if (remainingAmount > 0n) {
-                const debtId = result.insertId;
                 const installments = this.generateInstallments(
                     debtData.start_date,
                     debtData.end_date,
                     debtData.due_day_of_month,
-                    remainingAmount
+                    remainingAmount,
+                    monthlyPayment
                 );
 
                 if (installments.length === 0) {
@@ -209,19 +254,21 @@ export default class DebtModel {
                     throw error;
                 }
 
-                for (const item of installments) {
-                    await connection.execute(
-                        `INSERT INTO debt_payments (debt_id, due_date, amount_due) VALUES (?, ?, ?)`,
-                        [debtId, item.due_date, item.amount_due]
-                    );
-                }
+                const paymentValues = installments.map((item) => [
+                    createdDebtId,
+                    item.due_date,
+                    item.amount_due
+                ]);
+                await connection.query(
+                    `INSERT INTO debt_payments (debt_id, due_date, amount_due) VALUES ?`,
+                    [paymentValues]
+                );
 
                 if (debtData.end_date) {
-                    const [checkRows] = await connection.execute(
-                        `SELECT SUM(amount_due) as total_due FROM debt_payments WHERE debt_id = ?`,
-                        [debtId]
+                    const totalDue = installments.reduce(
+                        (sum, item) => sum + toMinorUnits(item.amount_due),
+                        0n
                     );
-                    const totalDue = toMinorUnits(checkRows[0].total_due);
                     if (totalDue < remainingAmount) {
                         const error = new Error("ngày kết thúc quá sớm, không thể xếp hết dư nợ vào lịch");
                         error.code = "END_DATE_TOO_EARLY";
@@ -232,7 +279,6 @@ export default class DebtModel {
 
             await connection.commit();
             transactionStarted = false;
-            return this.getDebtById(result.insertId, userId);
         } catch (error) {
             if (transactionStarted) {
                 await connection.rollback();
@@ -241,6 +287,8 @@ export default class DebtModel {
         } finally {
             connection.release();
         }
+
+        return this.getDebtById(createdDebtId, userId);
     }
 
     static async updateDebt(id, userId, changes) {
