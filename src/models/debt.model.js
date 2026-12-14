@@ -178,7 +178,7 @@ export default class DebtModel {
                     user_id, lender_name, debt_type, total_amount, remaining_amount,
                     monthly_payment, interest_rate, start_date, end_date,
                     due_day_of_month, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     userId,
                     debtData.lender_name,
