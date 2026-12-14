@@ -102,7 +102,7 @@ export default class UserModel {
             },
             credit_score: {
                 score: Number(credit_score_value) || 0,
-                max_score: CREDIT_SCORE_MAX,
+                max_score: 850,
                 tier_text: creditTierText[credit_score_tier] || 'Chưa có dữ liệu'
             }
         };
